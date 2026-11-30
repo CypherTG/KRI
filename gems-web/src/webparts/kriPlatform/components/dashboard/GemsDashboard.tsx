@@ -13,9 +13,11 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { KriContext } from '../../../../types/kri';
 import { getAutomations, getClients, getKRIUsers, IAutomation, IKRIUser, getComms } from '../../services/graphApi';
 import { getGemsInteractions, GemsInteractionRecord, getComplianceRecords, GemsComplianceRecord, getActionRecords, GemsActionRecord, GemsOperationalSummary, getStakeholderHealth, StakeholderHealth } from '../../services/gemsApi';
-import { filterGemsEligibleClients } from '../../utils/gemsScope';
+import { filterGemsEligibleClients, isActionForCurrentUser, isInteractionUploadedByCurrentUser } from '../../utils/gemsScope';
 import { downloadCsv } from '../../utils/exportCsv';
 import { useGemsViewMode } from '../../utils/gemsRbac';
+import { useStore } from '../../store/useStore';
+import { startOfLocalDay, parseLocalDate } from '../../utils/gemsSchedule';
 import { useNavigate } from 'react-router-dom';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import RateReviewIcon from '@mui/icons-material/RateReview';
@@ -53,8 +55,8 @@ function StatBox({ icon, label, value, color }: { icon: React.ReactNode; label: 
 export default function GemsDashboard({ context }: Props) {
   const navigate = useNavigate();
   const { effectiveIsAdmin } = useGemsViewMode(context);
+  const currentUserProfile = useStore((state) => state.currentUserProfile);
   const [stats, setStats] = useState<{ stakeholders: number; agencies: number; interactions: number } | null>(null);
-  const [opsSummary, setOpsSummary] = useState<GemsOperationalSummary | null>(null);
   const [clients, setClients] = useState<any[]>([]);
   const [users, setUsers] = useState<IKRIUser[]>([]);
   const [interactions, setInteractions] = useState<GemsInteractionRecord[]>([]);
@@ -65,16 +67,16 @@ export default function GemsDashboard({ context }: Props) {
   const [loading, setLoading] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
 
-  useEffect(() => {
+  const loadDashboard = useCallback(() => {
     let cancelled = false;
     setLoading(true);
     Promise.all([
       getClients(context).then((c) => filterGemsEligibleClients(c)).catch(() => []),
       getGemsInteractions(context).catch((): GemsInteractionRecord[] => []),
-      getAutomations(context).catch(() => [] as IAutomation[]),
-      getComplianceRecords(context).catch(() => [] as GemsComplianceRecord[]),
+      effectiveIsAdmin ? getAutomations(context).catch(() => [] as IAutomation[]) : Promise.resolve([] as IAutomation[]),
+      effectiveIsAdmin ? getComplianceRecords(context).catch(() => [] as GemsComplianceRecord[]) : Promise.resolve([] as GemsComplianceRecord[]),
       getActionRecords(context).catch(() => [] as GemsActionRecord[]),
-      getComms(context).catch(() => [] as any[]),
+      effectiveIsAdmin ? getComms(context).catch(() => [] as any[]) : Promise.resolve([] as any[]),
       getKRIUsers(context).catch(() => [] as IKRIUser[]),
     ])
       .then(([c, i, a, comp, act, m, u]) => {
@@ -85,56 +87,86 @@ export default function GemsDashboard({ context }: Props) {
         setCompliance(comp);
         setActions(act);
         setUsers(u);
-        const now = new Date();
-        const soon = new Date(now.getTime() + 30 * 86400000);
-        const day = (val: string) => (val ? new Date(val) : null);
-        const expiredCompliance = comp.filter((r) => { const d = day(r.ExpiryDate); return r.Status === 'Expired' || (d && d < now); }).length;
-        const expiringSoonCompliance = comp.filter((r) => { const d = day(r.ExpiryDate); return d && d >= now && d <= soon; }).length;
-        const activeCompliance = comp.filter((r) => { const d = day(r.ExpiryDate); return r.Status === 'Active' && (!d || d > soon); }).length;
-        const openActions = act.filter((r) => r.Status === 'Open' || r.Status === 'InProgress');
-        const overdueActions = openActions.filter((r) => { const d = day(r.DueDate); return d && d < now; }).length;
-        const dueSoonActions = openActions.filter((r) => { const d = day(r.DueDate); return d && d >= now && d <= soon; }).length;
-        const completedActions = act.filter((r) => r.Status === 'Completed').length;
-        setOpsSummary({
-          totalStakeholders: c.length,
-          totalInteractions: i.length,
-          totalPoints: i.reduce((s, r) => s + Number(r.Points || 0), 0),
-          pendingReview: i.filter((r) => r.ReviewStatus === 'Submitted' || r.ReviewStatus === 'Pending Review').length,
-          openActions: openActions.length,
-          complianceRecords: comp.length,
-          totalCompliance: comp.length,
-          activeCompliance,
-          expiredCompliance,
-          expiringSoonCompliance,
-          pendingActions: act.filter((r) => r.Status === 'Open').length,
-          overdueActions,
-          dueSoonActions,
-          completedActions,
-          byCategory: {},
-          pointsByCategory: {},
-          byType: {},
-          complianceByStatus: {},
-          months: [],
-          agencies: [],
-          recentInteractions: i.slice(0, 20),
-          recentCompliance: comp.slice(0, 20),
-          scope: '',
-        });
         const agencies = buildCompanySummaries(c);
         setStats({ stakeholders: c.length, agencies: agencies.length, interactions: i.length });
-        getStakeholderHealth(context, c, i, m).then(setHealthData).catch(() => {});
+        if (effectiveIsAdmin) {
+          getStakeholderHealth(context, c, i, m).then((h) => { if (!cancelled) setHealthData(h); }).catch(() => {});
+        } else {
+          setHealthData([]);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [context]);
+  }, [context, effectiveIsAdmin]);
+
+  useEffect(() => loadDashboard(), [loadDashboard]);
+
+  const scopedInteractions = useMemo(
+    () =>
+      effectiveIsAdmin
+        ? interactions
+        : interactions.filter((item) => isInteractionUploadedByCurrentUser(item, context, currentUserProfile)),
+    [effectiveIsAdmin, interactions, context, currentUserProfile],
+  );
+
+  const scopedActions = useMemo(
+    () =>
+      effectiveIsAdmin
+        ? actions
+        : actions.filter((act) => isActionForCurrentUser(act, context, currentUserProfile)),
+    [effectiveIsAdmin, actions, context, currentUserProfile],
+  );
+
+  const scopedCompliance = useMemo(
+    () => (effectiveIsAdmin ? compliance : []),
+    [effectiveIsAdmin, compliance],
+  );
+
+  const opsSummary = useMemo<GemsOperationalSummary | null>(() => {
+    const today = startOfLocalDay();
+    const soon = new Date(today.getTime() + 30 * 86400000);
+    const expiredCompliance = scopedCompliance.filter((r) => { const d = parseLocalDate(r.ExpiryDate); return r.Status === 'Expired' || (d && d < today); }).length;
+    const expiringSoonCompliance = scopedCompliance.filter((r) => { const d = parseLocalDate(r.ExpiryDate); return d && d >= today && d <= soon; }).length;
+    const activeCompliance = scopedCompliance.filter((r) => { const d = parseLocalDate(r.ExpiryDate); return r.Status === 'Active' && (!d || d > soon); }).length;
+    const openActions = scopedActions.filter((r) => r.Status === 'Open' || r.Status === 'InProgress');
+    const overdueActions = openActions.filter((r) => { const d = parseLocalDate(r.DueDate); return d && d < today; }).length;
+    const dueSoonActions = openActions.filter((r) => { const d = parseLocalDate(r.DueDate); return d && d >= today && d <= soon; }).length;
+    const completedActions = scopedActions.filter((r) => r.Status === 'Completed').length;
+
+    return {
+      totalStakeholders: clients.length,
+      totalInteractions: scopedInteractions.length,
+      totalPoints: scopedInteractions.reduce((s, r) => s + Number(r.Points || 0), 0),
+      pendingReview: scopedInteractions.filter((r) => r.ReviewStatus === 'Submitted' || r.ReviewStatus === 'Pending Review').length,
+      openActions: openActions.length,
+      complianceRecords: scopedCompliance.length,
+      totalCompliance: scopedCompliance.length,
+      activeCompliance,
+      expiredCompliance,
+      expiringSoonCompliance,
+      pendingActions: scopedActions.filter((r) => r.Status === 'Open').length,
+      overdueActions,
+      dueSoonActions,
+      completedActions,
+      byCategory: {},
+      pointsByCategory: {},
+      byType: {},
+      complianceByStatus: {},
+      months: [],
+      agencies: [],
+      recentInteractions: scopedInteractions.slice(0, 20),
+      recentCompliance: scopedCompliance.slice(0, 20),
+      scope: '',
+    };
+  }, [clients.length, scopedInteractions, scopedActions, scopedCompliance]);
 
   const followUpSummary = useMemo(() => {
-    const interactionItems = buildInteractionOperationalItems(interactions, clients);
-    const autoItems = buildAutomationOperationalItems(automations, clients);
+    const interactionItems = buildInteractionOperationalItems(scopedInteractions, clients);
+    const autoItems = effectiveIsAdmin ? buildAutomationOperationalItems(automations, clients) : [];
     return summarizeOperationalItems([...interactionItems, ...autoItems]);
-  }, [interactions, clients, automations]);
+  }, [scopedInteractions, clients, automations, effectiveIsAdmin]);
 
   const handleExport = useCallback(() => {
     const agencies = buildCompanySummaries(clients);
@@ -217,14 +249,18 @@ export default function GemsDashboard({ context }: Props) {
         <StatBox icon={<StarsIcon sx={{ fontSize: 22, color: '#FF7043' }} />} label="GEMS Interactions" value={stats?.interactions || 0} color="#FF7043" />
       </Box>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(4, 1fr)' }, gap: 2, mb: 3.5 }}>
-        <StatBox icon={<GavelIcon sx={{ fontSize: 22, color: '#9C27B0' }} />} label="Compliance Records" value={opsSummary?.totalCompliance || 0} color="#9C27B0" />
-        <StatBox icon={<GavelIcon sx={{ fontSize: 22, color: '#F44336' }} />} label="Expired / Expiring" value={(opsSummary?.expiredCompliance || 0) + (opsSummary?.expiringSoonCompliance || 0)} color="#F44336" />
-        <StatBox icon={<AssignmentIcon sx={{ fontSize: 22, color: '#FF9800' }} />} label="Open Actions" value={opsSummary?.pendingActions || 0} color="#FF9800" />
-        <StatBox icon={<AssignmentIcon sx={{ fontSize: 22, color: '#F44336' }} />} label="Overdue Actions" value={opsSummary?.overdueActions || 0} color="#F44336" />
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: effectiveIsAdmin ? 'repeat(4, 1fr)' : 'repeat(2, 1fr)' }, gap: 2, mb: 3.5 }}>
+        {effectiveIsAdmin && (
+          <>
+            <StatBox icon={<GavelIcon sx={{ fontSize: 22, color: '#9C27B0' }} />} label="Compliance Records" value={opsSummary?.totalCompliance || 0} color="#9C27B0" />
+            <StatBox icon={<GavelIcon sx={{ fontSize: 22, color: '#F44336' }} />} label="Expired / Expiring" value={(opsSummary?.expiredCompliance || 0) + (opsSummary?.expiringSoonCompliance || 0)} color="#F44336" />
+          </>
+        )}
+        <StatBox icon={<AssignmentIcon sx={{ fontSize: 22, color: '#FF9800' }} />} label={effectiveIsAdmin ? 'Open Actions' : 'My Open Actions'} value={opsSummary?.pendingActions || 0} color="#FF9800" />
+        <StatBox icon={<AssignmentIcon sx={{ fontSize: 22, color: '#F44336' }} />} label={effectiveIsAdmin ? 'Overdue Actions' : 'My Overdue Actions'} value={opsSummary?.overdueActions || 0} color="#F44336" />
       </Box>
 
-      {healthData.length > 0 && (
+      {effectiveIsAdmin && healthData.length > 0 && (
         <Box sx={{ mb: 3.5 }}>
           <Typography sx={{ fontWeight: 700, fontSize: '0.9rem', color: '#1A1D23', mb: 1.5 }}>
             Stakeholder Health
@@ -249,7 +285,14 @@ export default function GemsDashboard({ context }: Props) {
       )}
 
       <Box sx={{ mb: 3.5 }}>
-        <GemsUpcomingView context={context} limit={10} initialCompliance={compliance} initialActions={actions} />
+        <GemsUpcomingView
+          context={context}
+          limit={10}
+          initialInteractions={interactions}
+          initialCompliance={compliance}
+          initialActions={actions}
+          onUpdated={loadDashboard}
+        />
       </Box>
 
       <Box sx={{ mb: 3.5 }}>

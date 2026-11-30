@@ -1,4 +1,4 @@
-import { requireSession, requireAdmin } from '../_lib/auth.js';
+import { requireSession, requireAdmin, isPinnedSuperAdmin } from '../_lib/auth.js';
 import { methodGuard, readJson, sendJson, HttpError, optionalString, toDateOnly } from '../_lib/http.js';
 import { raw, rawOne } from '../_lib/db.js';
 import { mapGemsCompliance, mapGemsAction, mapGemsAudit } from '../_lib/gemsMappers.js';
@@ -126,6 +126,27 @@ async function complianceHandler(req: any, res: any) {
   return sendJson(res, 200, { record: mapGemsCompliance(row) });
 }
 
+function isActionOwnedBySession(row: any, user: { id: string; email: string; displayName: string }): boolean {
+  const uid = String(user.id || '').trim().toLowerCase();
+  const email = String(user.email || '').trim().toLowerCase();
+  const name = String(user.displayName || '').trim().toLowerCase();
+  const local = email.includes('@') ? email.split('@')[0] : '';
+
+  const assignedId = String(row?.assigned_to_id || '').trim().toLowerCase();
+  const createdId = String(row?.created_by_id || '').trim().toLowerCase();
+  if (uid && (assignedId === uid || createdId === uid)) return true;
+
+  const textCandidates = [row?.assigned_to, row?.created_by]
+    .map((v) => String(v || '').trim().toLowerCase())
+    .filter(Boolean);
+  for (const candidate of textCandidates) {
+    if (email && candidate === email) return true;
+    if (name && (candidate === name || (name.length >= 4 && (candidate.includes(name) || name.includes(candidate))))) return true;
+    if (local && local.length >= 3 && (candidate === local || candidate.includes(local))) return true;
+  }
+  return false;
+}
+
 /**
  * Actions — follow-ups and tasks.
  *
@@ -136,6 +157,8 @@ async function complianceHandler(req: any, res: any) {
  */
 async function actionsHandler(req: any, res: any) {
   const user = await requireSession(req);
+  const isAdminViewer = Boolean(user.isAdmin || user.isSuperAdmin);
+  const isSuperAdmin = Boolean(user.isSuperAdmin || isPinnedSuperAdmin(user.email));
 
   if (req.method === 'GET') {
     const entityType = String(req.query.entityType ?? '').trim();
@@ -152,7 +175,10 @@ async function actionsHandler(req: any, res: any) {
         ORDER BY coalesce(due_date, '9999-12-31') ASC NULLS LAST, created_at DESC LIMIT 500`,
       params,
     );
-    return sendJson(res, 200, { records: rows.map(mapGemsAction) });
+    const visibleRows = isAdminViewer
+      ? rows
+      : rows.filter((row) => isActionOwnedBySession(row, user));
+    return sendJson(res, 200, { records: visibleRows.map(mapGemsAction) });
   }
 
   if (req.method === 'POST') {
@@ -196,12 +222,24 @@ async function actionsHandler(req: any, res: any) {
   const id = String(req.query.id ?? '').trim();
   if (!id) throw new HttpError(400, 'An action id is required.');
 
+  const existing = await rawOne<any>('SELECT * FROM gems_actions WHERE id = $1', [id]);
+  if (!existing) throw new HttpError(404, 'Action not found.');
+  const isOwner = isActionOwnedBySession(existing, user);
+
   if (req.method === 'DELETE') {
     await requireAdmin(req);
-    const existing = await rawOne<any>('SELECT * FROM gems_actions WHERE id = $1', [id]);
-    if (!existing) throw new HttpError(404, 'Action not found.');
+    if (!isSuperAdmin && !isOwner) {
+      throw new HttpError(403, 'Only a Super Administrator or the action owner can delete another user’s action.');
+    }
     await raw('DELETE FROM gems_actions WHERE id = $1', [id]);
     return sendJson(res, 200, { deleted: true });
+  }
+
+  if (!isSuperAdmin && !isOwner) {
+    throw new HttpError(
+      403,
+      'You can view all team calendar actions, but only the assigned user or a Super Administrator can update this action.',
+    );
   }
 
   const body = await readJson(req);

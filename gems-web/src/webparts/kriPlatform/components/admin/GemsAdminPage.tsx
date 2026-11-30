@@ -669,6 +669,7 @@ export default function GemsAdminPage({ context }: Props) {
               <GemsUpcomingView
                 context={context}
                 limit={15}
+                initialInteractions={interactions}
                 initialCompliance={compliance}
                 initialActions={actions}
               />

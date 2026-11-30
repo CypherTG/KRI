@@ -8,8 +8,7 @@ const SUPERADMIN_EMAILS = ['mbello@konstructum.com'];
 const ADMIN_EMAILS = [
   'mbello@konstructum.com',
   'onechief011@gmail.com',
-  'kbot@konstructum.com',
-  'aawobokun@konstructum.com',
+  'kbot@interkonstruct.com',
 ];
 const VIEW_MODE_STORAGE_KEY = 'gems.workspaceViewMode';
 const VIEW_MODE_EVENT = 'gems:view-mode-changed';

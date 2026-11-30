@@ -14,8 +14,7 @@ export const DEFAULT_SUPERADMIN_EMAILS = ['mbello@konstructum.com'];
 export const DEFAULT_ADMIN_EMAILS = [
   'mbello@konstructum.com',
   'onechief011@gmail.com',
-  'kbot@konstructum.com',
-  'aawobokun@konstructum.com',
+  'kbot@interkonstruct.com',
 ];
 
 export function superAdminEmails(): string[] {

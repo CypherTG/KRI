@@ -77,15 +77,27 @@ function gemsAppUrl(): string {
   return (process.env.APP_URL || process.env.PUBLIC_APP_URL || 'https://gems.konstructumgroup.com').replace(/\/$/, '');
 }
 
+function formatFromAddress(raw: string | undefined, defaultDisplayName: string): string {
+  const cleaned = String(raw || '').trim().replace(/^["']|["']$/g, '').trim();
+  if (!cleaned) return `"${defaultDisplayName}" <gems@mail.konstructumgroup.com>`;
+  const match = cleaned.match(/^(.*?)<([^>]+)>$/);
+  if (match) {
+    const display = match[1].trim().replace(/^["']|["']$/g, '').trim() || defaultDisplayName;
+    const email = match[2].trim();
+    return `"${display}" <${email}>`;
+  }
+  return `"${defaultDisplayName}" <${cleaned}>`;
+}
+
 function readEnv(resolvedResendKey?: string): MailerConfig {
   const resendKey = (resolvedResendKey ?? process.env.RESEND_API_KEY ?? cachedDbResendKey ?? '').trim();
   if (resendKey) {
     return {
       transport: 'resend',
-      from:
-        process.env.RESEND_FROM?.trim()
-        || process.env.SMTP_FROM?.trim()
-        || 'GEMS <gems@mail.konstructumgroup.com>',
+      from: formatFromAddress(
+        process.env.RESEND_FROM || process.env.SMTP_FROM,
+        'Konstructum GEMS',
+      ),
       unsafeInProduction: false,
     };
   }
@@ -97,14 +109,14 @@ function readEnv(resolvedResendKey?: string): MailerConfig {
   if (host && user && pass) {
     return {
       transport: 'smtp',
-      from: process.env.SMTP_FROM?.trim() || `KONSTRUCTUM <${user}>`,
+      from: process.env.SMTP_FROM?.trim() || `"Konstructum GEMS" <${user}>`,
       unsafeInProduction: false,
     };
   }
 
   return {
     transport: 'console',
-    from: process.env.SMTP_FROM?.trim() || 'KONSTRUCTUM <no-reply@konstructum.com>',
+    from: process.env.SMTP_FROM?.trim() || '"Konstructum GEMS" <no-reply@konstructum.com>',
     unsafeInProduction: process.env.ALLOW_CONSOLE_MAIL !== 'true',
   };
 }
@@ -179,35 +191,33 @@ function escapeHtml(value: string): string {
 export function renderKonstructumEmail(options: BrandedEmailOptions): string {
   const platform = options.platform || 'GEMS';
   const isGems = platform === 'GEMS';
-  const headerGradient = isGems
-    ? 'linear-gradient(135deg, #091E2C 0%, #0C3B44 52%, #0F625D 100%)'
-    : 'linear-gradient(135deg, #0B1528 0%, #162B5B 55%, #1E40AF 100%)';
-  const accentColor = isGems ? '#0D9488' : '#2563EB';
+  const accentColor = isGems ? '#0D9488' : '#4F46E5';
+  const primaryButtonColor = isGems ? '#0F766E' : '#4F46E5';
   const platformSubtitle = isGems
-    ? 'GEMS PLATFORM · GLOBAL ENGAGEMENT MEASUREMENT SYSTEM'
-    : 'KAIROS PLATFORM · RELATIONSHIP MANAGEMENT SYSTEM';
+    ? 'Global Engagement Measurement System'
+    : 'Relationship Management System';
   const logoUrl = isGems
     ? 'https://gems.konstructumgroup.com/konstructum-logo.png'
     : 'https://konstructum-kairos-one.vercel.app/konstructum-logo.png';
 
   const badgePalette: Record<string, { bg: string; text: string; border: string }> = {
-    teal: { bg: '#E6FFFA', text: '#0F766E', border: '#99F6E4' },
-    blue: { bg: '#EFF6FF', text: '#1D4ED8', border: '#BFDBFE' },
+    teal: { bg: '#F0FDFA', text: '#0F766E', border: '#99F6E4' },
+    blue: { bg: '#EEF2FF', text: '#4338CA', border: '#C7D2FE' },
     amber: { bg: '#FFFBEB', text: '#B45309', border: '#FDE68A' },
     green: { bg: '#ECFDF5', text: '#047857', border: '#A7F3D0' },
     purple: { bg: '#F5F3FF', text: '#6D28D9', border: '#DDD6FE' },
   };
   const badgeStyle = badgePalette[options.badgeColor || (isGems ? 'teal' : 'blue')] || badgePalette.teal;
+  const visibleRows = (options.rows || []).filter((row) => row.value);
 
-  const rowsHtml = (options.rows || [])
-    .filter((row) => row.value)
+  const rowsHtml = visibleRows
     .map(
       (row, idx) => `
         <tr>
-          <td style="padding:10px 14px;border-bottom:1px solid #EEF2F7;color:#64748B;font-size:13px;font-weight:600;width:38%;background:${idx % 2 === 0 ? '#F8FAFC' : '#FFFFFF'};">
+          <td style="padding:11px 16px;${idx < visibleRows.length - 1 ? 'border-bottom:1px solid #E2E8F0;' : ''}color:#64748B;font-size:11px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;width:36%;vertical-align:top;background:#F8FAFC;">
             ${escapeHtml(row.label)}
           </td>
-          <td style="padding:10px 14px;border-bottom:1px solid #EEF2F7;color:#0F172A;font-size:13px;font-weight:700;background:${idx % 2 === 0 ? '#F8FAFC' : '#FFFFFF'};">
+          <td style="padding:11px 16px;${idx < visibleRows.length - 1 ? 'border-bottom:1px solid #E2E8F0;' : ''}color:#0F172A;font-size:13.5px;font-weight:600;line-height:1.45;vertical-align:top;background:#FFFFFF;">
             ${escapeHtml(row.value)}
           </td>
         </tr>`,
@@ -220,27 +230,43 @@ export function renderKonstructumEmail(options: BrandedEmailOptions): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(options.headline)}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:'Biome','Plus Jakarta Sans','Inter','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F1F5F9;padding:28px 12px;">
+<body style="margin:0;padding:0;background-color:#F8FAFC;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
+    ${escapeHtml(options.lead)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+  </div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC;padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 10px 25px rgba(15,23,42,0.06);">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 4px 20px rgba(15,23,42,0.06);">
+          <!-- Top Accent Bar -->
+          <tr>
+            <td style="height:4px;background:${accentColor};font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+
           <!-- Header -->
           <tr>
-            <td style="background:${headerGradient};padding:26px 32px;border-bottom:3px solid ${accentColor};">
+            <td style="background:#0F172A;padding:22px 32px;border-bottom:1px solid #1E293B;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
-                  <td width="44" valign="middle">
-                    <img src="${logoUrl}" alt="Konstructum" width="36" height="36" style="display:block;border-radius:8px;background:#FFFFFF;padding:4px;" />
+                  <td width="40" valign="middle">
+                    <img src="${logoUrl}" alt="Konstructum" width="32" height="32" style="display:block;border-radius:8px;background:#FFFFFF;padding:3px;" />
                   </td>
                   <td valign="middle" style="padding-left:12px;">
-                    <div style="font-size:18px;font-weight:800;letter-spacing:0.08em;color:#FFFFFF;line-height:1.2;">
+                    <div style="font-size:13px;font-weight:800;letter-spacing:0.14em;color:#FFFFFF;line-height:1.2;text-transform:uppercase;">
                       KONSTRUCTUM
                     </div>
-                    <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;color:#5EEAD4;margin-top:3px;">
+                    <div style="font-size:11px;font-weight:500;letter-spacing:0.01em;color:#94A3B8;margin-top:3px;">
                       ${escapeHtml(platformSubtitle)}
                     </div>
+                  </td>
+                  <td valign="middle" align="right">
+                    <span style="display:inline-block;padding:4px 10px;border-radius:6px;background:#1E293B;border:1px solid #334155;color:#5EEAD4;font-size:11px;font-weight:700;letter-spacing:0.08em;">
+                      ${escapeHtml(platform)}
+                    </span>
                   </td>
                 </tr>
               </table>
@@ -249,29 +275,29 @@ export function renderKonstructumEmail(options: BrandedEmailOptions): string {
 
           <!-- Main Body -->
           <tr>
-            <td style="padding:32px;">
+            <td style="padding:32px 32px 28px;">
               ${
                 options.badgeText
-                  ? `<div style="display:inline-block;padding:5px 12px;border-radius:999px;background:${badgeStyle.bg};color:${badgeStyle.text};border:1px solid ${badgeStyle.border};font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:14px;">
+                  ? `<div style="display:inline-block;padding:4px 11px;border-radius:999px;background:${badgeStyle.bg};color:${badgeStyle.text};border:1px solid ${badgeStyle.border};font-size:11px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:14px;">
                       ${escapeHtml(options.badgeText)}
                     </div>`
                   : ''
               }
-              <h1 style="margin:0 0 12px;font-size:22px;font-weight:800;color:#0F172A;line-height:1.3;">
+              <h1 style="margin:0 0 12px;font-size:21px;font-weight:700;letter-spacing:-0.025em;color:#0F172A;line-height:1.25;">
                 ${escapeHtml(options.headline)}
               </h1>
               ${
                 options.greeting
-                  ? `<p style="margin:0 0 10px;font-size:15px;font-weight:600;color:#1E293B;">${escapeHtml(options.greeting)}</p>`
+                  ? `<p style="margin:0 0 8px;font-size:14.5px;font-weight:600;color:#1E293B;">${escapeHtml(options.greeting)}</p>`
                   : ''
               }
-              <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#475569;">
+              <p style="margin:0 0 24px;font-size:14px;line-height:1.65;color:#475569;">
                 ${escapeHtml(options.lead)}
               </p>
 
               ${
                 rowsHtml
-                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;margin-bottom:22px;">
+                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;border-collapse:separate;border-spacing:0;margin-bottom:22px;">
                       ${rowsHtml}
                     </table>`
                   : ''
@@ -279,33 +305,33 @@ export function renderKonstructumEmail(options: BrandedEmailOptions): string {
 
               ${
                 options.notesBody
-                  ? `<div style="background:#F8FAFC;border-left:4px solid ${accentColor};border-radius:8px;padding:14px 16px;margin-bottom:22px;">
-                      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#64748B;margin-bottom:6px;">
+                  ? `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-left:3px solid ${accentColor};border-radius:8px;padding:14px 16px;margin-bottom:20px;">
+                      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748B;margin-bottom:6px;">
                         ${escapeHtml(options.notesTitle || 'Engagement Notes & Justification')}
                       </div>
-                      <div style="font-size:13px;line-height:1.6;color:#334155;white-space:pre-wrap;">${escapeHtml(options.notesBody)}</div>
+                      <div style="font-size:13.5px;line-height:1.6;color:#1E293B;white-space:pre-wrap;">${escapeHtml(options.notesBody)}</div>
                     </div>`
                   : ''
               }
 
               ${
                 options.adminCommentBody
-                  ? `<div style="background:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #D97706;border-radius:8px;padding:14px 16px;margin-bottom:22px;">
-                      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#B45309;margin-bottom:6px;">
-                        💬 ${escapeHtml(options.adminCommentTitle || 'Admin Review Feedback')}
+                  ? `<div style="background:#FFFBEB;border:1px solid #FDE68A;border-left:3px solid #D97706;border-radius:8px;padding:14px 16px;margin-bottom:20px;">
+                      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#B45309;margin-bottom:6px;">
+                        ${escapeHtml(options.adminCommentTitle || 'Admin Review Feedback')}
                       </div>
-                      <div style="font-size:13px;line-height:1.6;color:#78350F;white-space:pre-wrap;">${escapeHtml(options.adminCommentBody)}</div>
+                      <div style="font-size:13.5px;line-height:1.6;color:#78350F;white-space:pre-wrap;">${escapeHtml(options.adminCommentBody)}</div>
                     </div>`
                   : ''
               }
 
               ${
                 options.calloutBody
-                  ? `<div style="background:#F5F3FF;border:1px solid #DDD6FE;border-radius:10px;padding:14px 16px;margin-bottom:22px;">
-                      <div style="font-size:12px;font-weight:800;color:#6D28D9;margin-bottom:4px;">
-                        📅 ${escapeHtml(options.calloutTitle || 'Calendar Follow-Up Reminder Attached')}
+                  ? `<div style="background:#EEF2FF;border:1px solid #C7D2FE;border-left:3px solid #4F46E5;border-radius:8px;padding:14px 16px;margin-bottom:20px;">
+                      <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#4338CA;margin-bottom:4px;">
+                        ${escapeHtml(options.calloutTitle || 'Calendar Follow-Up Attached')}
                       </div>
-                      <div style="font-size:13px;line-height:1.55;color:#4C1D95;">
+                      <div style="font-size:13.5px;line-height:1.55;color:#1E1B4B;">
                         ${escapeHtml(options.calloutBody)}
                       </div>
                     </div>`
@@ -314,8 +340,8 @@ export function renderKonstructumEmail(options: BrandedEmailOptions): string {
 
               ${
                 options.ctaLabel && options.ctaUrl
-                  ? `<div style="margin-top:24px;margin-bottom:8px;">
-                      <a href="${escapeHtml(options.ctaUrl)}" style="display:inline-block;background:${accentColor};color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:700;padding:12px 24px;border-radius:8px;">
+                  ? `<div style="margin-top:24px;margin-bottom:4px;">
+                      <a href="${escapeHtml(options.ctaUrl)}" style="display:inline-block;background:${primaryButtonColor};color:#FFFFFF;text-decoration:none;font-size:13.5px;font-weight:600;letter-spacing:-0.005em;padding:11px 22px;border-radius:8px;">
                         ${escapeHtml(options.ctaLabel)} &rarr;
                       </a>
                     </div>`
@@ -324,7 +350,7 @@ export function renderKonstructumEmail(options: BrandedEmailOptions): string {
 
               ${
                 options.footerNote
-                  ? `<p style="margin:20px 0 0;font-size:12px;color:#64748B;line-height:1.5;">
+                  ? `<p style="margin:20px 0 0;font-size:12px;color:#64748B;line-height:1.55;">
                       ${escapeHtml(options.footerNote)}
                     </p>`
                   : ''
@@ -334,12 +360,12 @@ export function renderKonstructumEmail(options: BrandedEmailOptions): string {
 
           <!-- Footer -->
           <tr>
-            <td style="background:#0F172A;padding:20px 32px;color:#94A3B8;font-size:12px;line-height:1.6;">
-              <div>40 Adetokunbo Ademola Street, Victoria Island, Lagos, Nigeria</div>
+            <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:18px 32px;color:#64748B;font-size:11.5px;line-height:1.6;">
+              <div style="font-weight:600;color:#475569;">Konstructum · 40 Adetokunbo Ademola Street, Victoria Island, Lagos</div>
               <div style="margin-top:4px;">
-                <a href="https://www.konstructum.com" style="color:#5EEAD4;text-decoration:none;">www.konstructum.com</a>
+                <a href="https://gems.konstructumgroup.com" style="color:${primaryButtonColor};text-decoration:none;font-weight:600;">gems.konstructumgroup.com</a>
                 &nbsp;·&nbsp;
-                <a href="mailto:executivesupport@konstructum.com" style="color:#5EEAD4;text-decoration:none;">executivesupport@konstructum.com</a>
+                <a href="mailto:executivesupport@konstructum.com" style="color:${primaryButtonColor};text-decoration:none;font-weight:600;">executivesupport@konstructum.com</a>
               </div>
             </td>
           </tr>
@@ -702,7 +728,6 @@ export async function sendGemsReviewNotificationEmail(params: {
     ctaUrl: hasFollowUp
       ? 'https://gems.konstructumgroup.com/gems/schedule'
       : 'https://gems.konstructumgroup.com/gems/dashboard',
-    footerNote: 'Weekly data submissions are due every Friday for Business Alignment Meeting (BAM) executive reporting.',
   });
 
   const text = [

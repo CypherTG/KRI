@@ -115,6 +115,41 @@ async function resolveInteractionEmployeeEmail(interactionRow: any, fallbackEmai
   };
 }
 
+function normToken(val: unknown): string {
+  return String(val || '').trim().toLowerCase();
+}
+
+function isInteractionOwnedBySession(row: any, user: { id: string; email: string; displayName: string }): boolean {
+  const uid = normToken(user.id);
+  const email = normToken(user.email);
+  const name = normToken(user.displayName);
+  const loggedId = normToken(row?.logged_by_id);
+  const targetId = normToken(row?.target_user_id);
+  if (uid && (loggedId === uid || targetId === uid)) return true;
+
+  const logged = normToken(row?.logged_by);
+  const target = normToken(row?.target_user);
+  if (email && (logged === email || target === email)) return true;
+  if (name && (logged === name || target === name)) return true;
+  return false;
+}
+
+function redactForeignInteractionRow(row: any): any {
+  return {
+    ...row,
+    notes: '',
+    justification: '',
+    admin_comment: '',
+    executive_notes: '',
+    follow_up_required: false,
+    follow_up_date: null,
+    scheduled_date: null,
+    executive_involvement_requested: false,
+    logged_by: '',
+    logged_by_id: '',
+  };
+}
+
 /**
  * Interactions — the core GEMS log.
  *
@@ -127,6 +162,7 @@ async function resolveInteractionEmployeeEmail(interactionRow: any, fallbackEmai
  */
 export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) => {
   const user = await requireSession(req);
+  const isAdminViewer = Boolean(user.isAdmin || user.isSuperAdmin);
 
   if (req.method === 'GET') {
     const clientId = String(req.query.clientId ?? '').trim();
@@ -156,7 +192,11 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
       params,
     );
 
-    return sendJson(res, 200, { interactions: rows.map(mapGemsInteraction) });
+    const visibleRows = isAdminViewer
+      ? rows
+      : rows.map((r) => (isInteractionOwnedBySession(r, user) ? r : redactForeignInteractionRow(r)));
+
+    return sendJson(res, 200, { interactions: visibleRows.map(mapGemsInteraction) });
   }
 
   if (req.method === 'POST') {
@@ -290,7 +330,6 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
             { label: 'Stakeholder', value: String(row.client_name || 'Stakeholder') },
             { label: 'Company / Agency', value: `${agency}${companyName && companyName !== agency ? ` · ${companyName}` : ''}` },
             { label: 'Suggested Category', value: `${category} (${CATEGORY_POINTS[category] || 1} pts)` },
-            { label: 'Credited User', value: String(row.target_user || user.displayName) },
             { label: 'Business Entity', value: String(row.business_arm || 'KCC') },
             { label: 'Logged By', value: user.displayName },
           ],

@@ -148,8 +148,7 @@ export type CsvImportResult = ImportResult;
 const FOUNDING_ADMIN_EMAILS = [
   'mbello@konstructum.com',
   'onechief011@gmail.com',
-  'kbot@konstructum.com',
-  'aawobokun@konstructum.com',
+  'kbot@interkonstruct.com',
 ];
 
 // ─── Session identity ─────────────────────────────────────────────────────────

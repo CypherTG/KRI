@@ -584,7 +584,7 @@ export default function GemsInteractionWorkspace({
       return;
     }
     if (!form.agency.trim()) {
-      setError('Select or enter the agency for BAM reporting.');
+      setError('Select or enter the agency for reporting.');
       return;
     }
     if (!form.notes.trim()) {
@@ -681,7 +681,7 @@ export default function GemsInteractionWorkspace({
           </Stack>
 
           <Alert severity="info" sx={{ borderRadius: 2 }}>
-            Weekly data submissions are due every Friday for executive reporting. Each submission must use a synced stakeholder, include stakeholder justification, and contributes to the monthly 100-point target, compliance reporting, and bonus eligibility when performance exceeds 100 points.
+            Each submission must use a synced stakeholder, include stakeholder justification, and contributes to the monthly 100-point target, compliance reporting, and bonus eligibility when performance exceeds 100 points.
           </Alert>
         </Stack>
       </Paper>
