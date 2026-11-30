@@ -9,6 +9,23 @@ const ADMIN_EMAILS = [
   'mbello@konstructum.com',
   'onechief011@gmail.com',
   'kbot@interkonstruct.com',
+  'jadeosun@pmt7integrated.com',
+];
+
+const ENTITY_JURISDICTIONS: Array<{
+  entity: 'INTERKONSTRUCT' | 'PMT7' | 'KCC' | 'NGNEERED PROJECTS';
+  domains: string[];
+  admins: string[];
+}> = [
+  { entity: 'INTERKONSTRUCT', domains: ['interkonstruct.com'], admins: ['kbot@interkonstruct.com'] },
+  { entity: 'PMT7', domains: ['pmt7integrated.com'], admins: ['jadeosun@pmt7integrated.com'] },
+  { entity: 'KCC', domains: ['kcc.com'], admins: [] },
+  { entity: 'NGNEERED PROJECTS', domains: ['ngneeredprojects.com'], admins: [] },
+];
+
+const INTERIM_FALLBACK_ADMIN_EMAILS = [
+  'mbello@konstructum.com',
+  'kbot@interkonstruct.com',
 ];
 const VIEW_MODE_STORAGE_KEY = 'gems.workspaceViewMode';
 const VIEW_MODE_EVENT = 'gems:view-mode-changed';
@@ -41,6 +58,56 @@ export function isActualGemsAdmin(context: KriContext | null | undefined): boole
   return Boolean(
     context?.session?.isAdmin || (context?.pageContext?.user as any)?.isAdmin || ADMIN_EMAILS.includes(email),
   );
+}
+
+export function canAdminManageInteraction(
+  context: KriContext | null | undefined,
+  interaction: { LoggedByEmail?: string; LoggedBy?: string; BusinessArm?: string } | null | undefined,
+): boolean {
+  if (!context || !interaction) return false;
+  if (isActualGemsSuperAdmin(context)) return true;
+  if (!isActualGemsAdmin(context)) return false;
+
+  // Redacted foreign interactions omit LoggedBy and LoggedByEmail.
+  if (!String(interaction.LoggedBy || '').trim() && !String(interaction.LoggedByEmail || '').trim()) {
+    return false;
+  }
+
+  const adminEmail = normalizeEmail(
+    context?.session?.email || context?.pageContext?.user?.email || context?.pageContext?.user?.loginName || '',
+  );
+  if (!adminEmail) return false;
+
+  const submitterEmail = normalizeEmail(interaction.LoggedByEmail || '');
+  const at = submitterEmail.lastIndexOf('@');
+  const domain = at === -1 ? '' : submitterEmail.slice(at + 1).trim();
+  const arm = String(interaction.BusinessArm || '').trim().toUpperCase();
+
+  const rule =
+    (domain ? ENTITY_JURISDICTIONS.find((r) => r.domains.includes(domain)) : undefined)
+    || (arm ? ENTITY_JURISDICTIONS.find((r) => r.entity === arm) : undefined);
+
+  const allowedAdmins = rule && rule.admins.length > 0
+    ? rule.admins
+    : INTERIM_FALLBACK_ADMIN_EMAILS;
+
+  return allowedAdmins.includes(adminEmail) || SUPERADMIN_EMAILS.includes(adminEmail);
+}
+
+export function getAdminJurisdictionLabel(context: KriContext | null | undefined): string {
+  if (!context) return '';
+  if (isActualGemsSuperAdmin(context)) return 'All Entities (Superadmin)';
+  const email = normalizeEmail(
+    context?.session?.email || context?.pageContext?.user?.email || context?.pageContext?.user?.loginName || '',
+  );
+  const owned = ENTITY_JURISDICTIONS.filter((r) => r.admins.includes(email)).map((r) => r.entity);
+  const coversFallback = INTERIM_FALLBACK_ADMIN_EMAILS.includes(email);
+  if (owned.length > 0 && coversFallback) {
+    return `${owned.join(', ')} + Unassigned Entities`;
+  }
+  if (owned.length > 0) return owned.join(', ');
+  if (coversFallback) return 'Unassigned Entities';
+  return 'Assigned Scope';
 }
 
 export function getStoredGemsViewMode(defaultMode: GemsViewMode = 'admin'): GemsViewMode {

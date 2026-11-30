@@ -94,6 +94,7 @@ export interface GemsInteractionRecord {
   ReportingMonth: string;
   LoggedBy: string;
   LoggedById?: string;
+  LoggedByEmail?: string;
   LoggedAt: string;
   TargetUser: string;
   TargetUserId: string;

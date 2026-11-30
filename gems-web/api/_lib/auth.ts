@@ -15,6 +15,7 @@ export const DEFAULT_ADMIN_EMAILS = [
   'mbello@konstructum.com',
   'onechief011@gmail.com',
   'kbot@interkonstruct.com',
+  'jadeosun@pmt7integrated.com',
 ];
 
 export function superAdminEmails(): string[] {

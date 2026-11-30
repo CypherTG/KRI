@@ -73,6 +73,7 @@ export function mapGemsInteraction(row: any) {
     ReportingMonth: text(row.reporting_month) || monthOf(loggedAt),
     LoggedBy: text(row.logged_by),
     LoggedById: text(row.logged_by_id),
+    LoggedByEmail: text(row.submitter_email || row.logged_by_email),
     LoggedAt: loggedAt.toISOString(),
     TargetUser: text(row.target_user),
     TargetUserId: text(row.target_user_id),

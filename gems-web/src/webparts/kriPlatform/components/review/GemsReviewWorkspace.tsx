@@ -17,6 +17,7 @@ import { getKRIUsers, IKRIUser } from '../../services/graphApi';
 import { getGemsSiteUsers } from '../../services/gemsApi';
 import { userDisplayName } from '../../utils/lookupHelpers';
 import { sendClassificationNotification } from '../../services/gemsApi';
+import { canAdminManageInteraction, getAdminJurisdictionLabel } from '../../utils/gemsRbac';
 
 const CATEGORIES = ['Ruby', 'Coral', 'Pearl', 'Crown Jewel'] as const;
 
@@ -98,11 +99,15 @@ export default function GemsReviewWorkspace({ context }: Props) {
 
   useEffect(() => { refresh(); }, [context]);
 
+  const jurisdictionLabel = useMemo(() => getAdminJurisdictionLabel(context), [context]);
+
   const pendingInteractions = useMemo(() => {
-    return interactions.filter((i) =>
-      i.ReviewStatus === 'Pending Review' || i.ReviewStatus === 'Submitted'
+    return interactions.filter(
+      (i) =>
+        (i.ReviewStatus === 'Pending Review' || i.ReviewStatus === 'Submitted')
+        && canAdminManageInteraction(context, i),
     );
-  }, [interactions]);
+  }, [interactions, context]);
 
   const employeeGroups = useMemo(() => {
     const groups = new Map<string, GemsInteractionRecord[]>();
@@ -193,9 +198,18 @@ export default function GemsReviewWorkspace({ context }: Props) {
     <Box sx={{ px: 3.5, pb: 3.5 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
         <Box>
-          <Typography sx={{ fontWeight: 900, fontSize: '1.2rem', color: '#1A1D23' }}>
-            Review & Classify Interactions
-          </Typography>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <Typography sx={{ fontWeight: 900, fontSize: '1.2rem', color: '#1A1D23' }}>
+              Review & Classify Interactions
+            </Typography>
+            {jurisdictionLabel && (
+              <Chip
+                label={`Jurisdiction: ${jurisdictionLabel}`}
+                size="small"
+                sx={{ fontWeight: 700, fontSize: '0.72rem', backgroundColor: '#EEF2FF', color: '#4338CA' }}
+              />
+            )}
+          </Stack>
           <Typography sx={{ fontSize: '0.86rem', color: '#7B8FA6', mt: 0.5 }}>
             {pendingInteractions.length} interaction{pendingInteractions.length !== 1 ? 's' : ''} pending review across {employeeGroups.length} employee{employeeGroups.length !== 1 ? 's' : ''}
           </Typography>

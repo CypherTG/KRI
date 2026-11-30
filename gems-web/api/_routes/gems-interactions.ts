@@ -4,6 +4,7 @@ import { methodGuard, readJson, sendJson, HttpError, optionalString, toDateOnly 
 import { raw, rawOne } from '../_lib/db.js';
 import { gemsScopeSql, resolveAgencyOrThrow, normalizeGemsAgency } from '../_lib/gemsScope.js';
 import { mapGemsInteraction, CATEGORY_POINTS } from '../_lib/gemsMappers.js';
+import { canAdminManageSubmission, resolveJurisdictionAdminEmails } from '../_lib/gemsJurisdiction.js';
 import {
   sendGemsReviewNotificationEmail,
   sendPlatformEmail,
@@ -147,6 +148,7 @@ function redactForeignInteractionRow(row: any): any {
     executive_involvement_requested: false,
     logged_by: '',
     logged_by_id: '',
+    submitter_email: '',
   };
 }
 
@@ -185,7 +187,10 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     }
 
     const rows = await raw<any>(
-      `SELECT i.* FROM gems_interactions i
+      `SELECT i.*, COALESCE(u.email, '') AS submitter_email
+         FROM gems_interactions i
+         LEFT JOIN users u
+           ON u.id::text = COALESCE(NULLIF(i.logged_by_id::text, ''), NULLIF(i.target_user_id::text, ''))
         WHERE ${where}
         ORDER BY i.logged_at DESC
         LIMIT 500`,
@@ -193,7 +198,11 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     );
 
     const visibleRows = isAdminViewer
-      ? rows
+      ? rows.map((r) =>
+          canAdminManageSubmission(user, r.submitter_email, r.business_arm) || isInteractionOwnedBySession(r, user)
+            ? r
+            : redactForeignInteractionRow(r),
+        )
       : rows.map((r) => (isInteractionOwnedBySession(r, user) ? r : redactForeignInteractionRow(r)));
 
     return sendJson(res, 200, { interactions: visibleRows.map(mapGemsInteraction) });
@@ -301,23 +310,11 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
       console.error('[gems] Failed to auto-create follow-up action on POST', err);
     });
 
-    // Notify Administrators when a new interaction is submitted for review
-    const envAdminEmails = String(process.env.ADMIN_EMAILS || '')
-      .split(',')
-      .map((entry) => entry.trim().toLowerCase())
-      .filter((entry) => entry.includes('@'));
+    // Notify entity-jurisdiction Administrators (+ Superadmins) when a new interaction is submitted for review
+    const jurisdictionAdminEmails = resolveJurisdictionAdminEmails(user.email, row.business_arm);
 
     if (initialStatus === 'Pending Review') {
-      const adminRows = await raw<{ email: string }>(
-        `SELECT email FROM users WHERE is_admin = TRUE AND is_active = TRUE AND COALESCE(email, '') <> ''`,
-      ).catch(() => [] as { email: string }[]);
-      const adminList = Array.from(
-        new Set<string>([
-          ...adminRows.map((a) => String(a.email).trim().toLowerCase()),
-          ...envAdminEmails,
-          'mbello@konstructum.com',
-        ]),
-      ).filter((e) => e.includes('@'));
+      const adminList = jurisdictionAdminEmails;
 
       if (adminList.length > 0) {
         const html = renderKonstructumEmail({
@@ -367,13 +364,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
         ],
       ).catch(() => { });
 
-      const admins = await raw<any>(`SELECT email FROM users WHERE is_admin = TRUE AND is_active = TRUE`).catch(() => []);
-      const adminEmails = Array.from(
-        new Set<string>([
-          ...admins.map((a) => String(a.email || '').trim().toLowerCase()),
-          ...envAdminEmails,
-        ]),
-      ).filter((e) => e.includes('@'));
+      const adminEmails = jurisdictionAdminEmails;
       if (adminEmails.length > 0) {
         const html = renderKonstructumEmail({
           platform: 'GEMS',
@@ -411,8 +402,18 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
 
   if (req.method === 'DELETE') {
     await requireAdmin(req);
-    const existing = await rawOne<any>('SELECT * FROM gems_interactions WHERE id = $1', [id]);
+    const existing = await rawOne<any>(
+      `SELECT i.*, COALESCE(u.email, '') AS submitter_email
+         FROM gems_interactions i
+         LEFT JOIN users u
+           ON u.id::text = COALESCE(NULLIF(i.logged_by_id::text, ''), NULLIF(i.target_user_id::text, ''))
+        WHERE i.id = $1`,
+      [id],
+    );
     if (!existing) throw new HttpError(404, 'Interaction not found.');
+    if (!canAdminManageSubmission(user, existing.submitter_email, existing.business_arm)) {
+      throw new HttpError(403, 'You can only delete submissions within your assigned entity jurisdiction.');
+    }
     await raw('DELETE FROM gems_interactions WHERE id = $1', [id]);
     await raw(
       `INSERT INTO gems_audit_log (entity_type, entity_id, action, user_name, user_email, source, details)
@@ -422,10 +423,20 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     return sendJson(res, 200, { deleted: true });
   }
 
-  // PATCH — accepting or reclassifying is an Admin-only review action.
+  // PATCH — accepting or reclassifying is an Admin-only review action within jurisdiction.
   await requireAdmin(req);
-  const existing = await rawOne<any>('SELECT * FROM gems_interactions WHERE id = $1', [id]);
+  const existing = await rawOne<any>(
+    `SELECT i.*, COALESCE(u.email, '') AS submitter_email
+       FROM gems_interactions i
+       LEFT JOIN users u
+         ON u.id::text = COALESCE(NULLIF(i.logged_by_id::text, ''), NULLIF(i.target_user_id::text, ''))
+      WHERE i.id = $1`,
+    [id],
+  );
   if (!existing) throw new HttpError(404, 'Interaction not found.');
+  if (!canAdminManageSubmission(user, existing.submitter_email, existing.business_arm)) {
+    throw new HttpError(403, 'You can only review or reclassify submissions within your assigned entity jurisdiction.');
+  }
 
   const body = await readJson(req);
   const assignments: string[] = [];

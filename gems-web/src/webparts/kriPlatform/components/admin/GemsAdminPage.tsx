@@ -59,7 +59,7 @@ import {
 import { filterGemsEligibleClients } from '../../utils/gemsScope';
 import { downloadCsv } from '../../utils/exportCsv';
 import { buildCompanySummaries } from '../../utils/lookupHelpers';
-import { useGemsViewMode } from '../../utils/gemsRbac';
+import { useGemsViewMode, canAdminManageInteraction } from '../../utils/gemsRbac';
 import GemsReviewWorkspace from '../review/GemsReviewWorkspace';
 import GemsEmployeeLeaderboard from './GemsEmployeeLeaderboard';
 import GemsInteractionWorkspace from '../gems/GemsInteractionWorkspace';
@@ -192,16 +192,21 @@ export default function GemsAdminPage({ context }: Props) {
   }, [loadAll]);
 
   const pendingReviews = useMemo(
-    () => interactions.filter((i) => i.ReviewStatus === 'Pending Review' || i.ReviewStatus === 'Submitted'),
-    [interactions],
+    () =>
+      interactions.filter(
+        (i) =>
+          (i.ReviewStatus === 'Pending Review' || i.ReviewStatus === 'Submitted')
+          && canAdminManageInteraction(context, i),
+      ),
+    [interactions, context],
   );
   const validatedInteractions = useMemo(
     () => interactions.filter((i) => i.ReviewStatus === 'Validated'),
     [interactions],
   );
   const executiveRequests = useMemo(
-    () => interactions.filter((i) => i.ExecutiveInvolvementRequested),
-    [interactions],
+    () => interactions.filter((i) => i.ExecutiveInvolvementRequested && canAdminManageInteraction(context, i)),
+    [interactions, context],
   );
   const totalPoints = useMemo(
     () => interactions.reduce((sum, i) => sum + Number(i.Points || 0), 0),

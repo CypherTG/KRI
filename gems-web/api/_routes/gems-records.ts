@@ -1,4 +1,5 @@
 import { requireSession, requireAdmin, isPinnedSuperAdmin } from '../_lib/auth.js';
+import { canAdminManageSubmission } from '../_lib/gemsJurisdiction.js';
 import { methodGuard, readJson, sendJson, HttpError, optionalString, toDateOnly } from '../_lib/http.js';
 import { raw, rawOne } from '../_lib/db.js';
 import { mapGemsCompliance, mapGemsAction, mapGemsAudit } from '../_lib/gemsMappers.js';
@@ -171,13 +172,27 @@ async function actionsHandler(req: any, res: any) {
     if (openOnly) where += ` AND status IN ('Open','InProgress')`;
 
     const rows = await raw<any>(
-      `SELECT * FROM gems_actions WHERE ${where}
-        ORDER BY coalesce(due_date, '9999-12-31') ASC NULLS LAST, created_at DESC LIMIT 500`,
+      `SELECT a.*,
+              COALESCE(u.email, '') AS owner_email,
+              COALESCE(gi.business_arm, '') AS interaction_business_arm
+         FROM gems_actions a
+         LEFT JOIN users u
+           ON u.id::text = COALESCE(NULLIF(a.assigned_to_id::text, ''), NULLIF(a.created_by_id::text, ''))
+         LEFT JOIN gems_interactions gi
+           ON a.source = 'Interaction' AND gi.id::text = a.source_id::text
+        WHERE ${where.replace(/\bentity_type\b/g, 'a.entity_type').replace(/\bentity_id\b/g, 'a.entity_id').replace(/\bstatus\b/g, 'a.status')}
+        ORDER BY coalesce(a.due_date, '9999-12-31') ASC NULLS LAST, a.created_at DESC LIMIT 500`,
       params,
     );
-    const visibleRows = isAdminViewer
+    const visibleRows = isSuperAdmin
       ? rows
-      : rows.filter((row) => isActionOwnedBySession(row, user));
+      : isAdminViewer
+        ? rows.filter(
+            (row) =>
+              canAdminManageSubmission(user, row.owner_email, row.interaction_business_arm || row.entity_name)
+              || isActionOwnedBySession(row, user),
+          )
+        : rows.filter((row) => isActionOwnedBySession(row, user));
     return sendJson(res, 200, { records: visibleRows.map(mapGemsAction) });
   }
 
