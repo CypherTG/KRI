@@ -250,7 +250,7 @@ export default function GemsStakeholderDetail({ context }: Props) {
                 context={context}
                 fixedClient={client}
                 title="GEMS Scoring Workspace"
-                description="Classify this government stakeholder as Crown Jewel, Pearl, Coral, or Ruby. Meeting notes serve as justification for the classification."
+                description="Classify this stakeholder as Crown Jewel, Pearl, Coral, or Ruby."
                 showLeaderboard={false}
                 showEntityDashboards={false}
               />
