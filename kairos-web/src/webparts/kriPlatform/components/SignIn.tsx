@@ -223,7 +223,7 @@ export default function SignIn() {
               mb: 2,
             }}
           >
-            Relationship intelligence, structured for execution.
+            Key Relationship Management.
           </Typography>
 
           <Typography
@@ -234,7 +234,7 @@ export default function SignIn() {
               mb: 4,
             }}
           >
-            Unified stakeholder registry, executive biodata, and commercial pipeline across the Konstructum Group.
+            Manage stakeholders, log engagements, and track deals across the Konstructum Group.
           </Typography>
 
           {/* Classic 3-Row KRI Ledger */}
