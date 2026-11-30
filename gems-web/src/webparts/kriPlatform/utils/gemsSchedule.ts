@@ -104,6 +104,7 @@ export function buildUnifiedScheduleEntries(params: {
   context: KriContext;
   currentUserProfile?: Partial<IKRIUser> | null;
   horizonDays?: number;
+  pendingOnly?: boolean;
 }): ScheduleEntry[] {
   const {
     interactions,
@@ -113,6 +114,7 @@ export function buildUnifiedScheduleEntries(params: {
     context,
     currentUserProfile,
     horizonDays,
+    pendingOnly = false,
   } = params;
 
   const today = startOfLocalDay();
@@ -148,8 +150,9 @@ export function buildUnifiedScheduleEntries(params: {
 
     if (meetingRaw && meetingRaw !== followUpRaw) {
       const parsed = parseLocalDate(meetingRaw);
-      if (parsed && withinHorizon(parsed)) {
-        const diff = getDaysUntilLocal(meetingRaw);
+      const diff = getDaysUntilLocal(meetingRaw);
+      const includeMeeting = !pendingOnly || (diff !== null && diff >= 0);
+      if (parsed && withinHorizon(parsed) && includeMeeting) {
         result.push({
           id: `meeting-${item.ID}`,
           date: meetingRaw,

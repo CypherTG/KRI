@@ -120,6 +120,7 @@ export default function GemsUpcomingView({
         context,
         currentUserProfile,
         horizonDays: 90,
+        pendingOnly: true,
       }),
     [interactions, compliance, actions, effectiveIsAdmin, context, currentUserProfile],
   );
@@ -209,8 +210,8 @@ export default function GemsUpcomingView({
           </Stack>
           <Typography sx={{ fontSize: '0.76rem', color: '#64748B', mt: 0.35 }}>
             {effectiveIsAdmin
-              ? 'Synchronized across all team meetings, follow-ups, actions, and compliance deadlines (next 90 days).'
-              : 'Synchronized with your personal calendar follow-ups, meetings, and assigned actions (next 90 days).'}
+              ? 'Synchronized across all team pending contacts, follow-ups, actions, and compliance deadlines (next 90 days).'
+              : 'Your personal pending contacts, follow-ups, and open actions (next 90 days).'}
           </Typography>
         </Box>
 

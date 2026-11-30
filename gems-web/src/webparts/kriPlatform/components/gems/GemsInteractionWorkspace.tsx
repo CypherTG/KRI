@@ -32,12 +32,15 @@ import {
 } from '../../services/graphApi';
 import {
   GEMS_CATEGORY_POINTS,
+  GemsActionRecord,
   GemsInteractionRecord,
+  getActionRecords,
   getGemsInteractions,
   getGemsInteractionsByClient,
   getGemsInteractionsByCompany,
   logGemsInteraction,
 } from '../../services/gemsApi';
+import { getDaysUntilLocal, parseLocalDate } from '../../utils/gemsSchedule';
 import { normalizeLookupKey, normalizeLookupText, userDisplayName } from '../../utils/lookupHelpers';
 import {
   agencyMatchesTarget,
@@ -186,6 +189,7 @@ type Props = {
   companyScope?: CompanyScope | null;
   availableClients?: IClient[];
   initialInteractions?: GemsInteractionRecord[];
+  initialActions?: GemsActionRecord[];
   initialAutomations?: IAutomation[];
   initialUsers?: IKRIUser[];
   showLeaderboard?: boolean;
@@ -351,6 +355,7 @@ export default function GemsInteractionWorkspace({
   companyScope = null,
   availableClients,
   initialInteractions,
+  initialActions,
   initialAutomations,
   initialUsers,
   showLeaderboard = true,
@@ -363,6 +368,7 @@ export default function GemsInteractionWorkspace({
   const [clients, setClients] = useState<IClient[]>([]);
   const [users, setUsers] = useState<IKRIUser[]>([]);
   const [interactions, setInteractions] = useState<GemsInteractionRecord[]>([]);
+  const [actions, setActions] = useState<GemsActionRecord[]>(initialActions || []);
   const [comms, setComms] = useState<any[]>([]);
   const [automations, setAutomations] = useState<IAutomation[]>([]);
   const currentUserName =
@@ -421,15 +427,11 @@ export default function GemsInteractionWorkspace({
     setLoading(true);
     setError('');
     try {
-      const legacyClients = availableClients && availableClients.length > 0
-        ? filterGemsEligibleClients(availableClients)
-        : ([] as IClient[]);
-
       // The people directory is the shared `users` table. The original fell back
       // to harvesting the SharePoint site-user directory when this came back
       // empty; here that fallback is removed, because the accounts already exist
       // and re-harvesting them would only reintroduce a second source of truth.
-      const [resolvedClients, resolvedUsers, resolvedInteractions, resolvedAutomations, resolvedComms] = await Promise.all([
+      const [resolvedClients, resolvedUsers, resolvedInteractions, resolvedActions, resolvedAutomations, resolvedComms] = await Promise.all([
         availableClients !== undefined
           ? Promise.resolve(filterGemsEligibleClients(availableClients))
           : getClients(context).then(filterGemsEligibleClients).catch(() => [] as IClient[]),
@@ -443,26 +445,23 @@ export default function GemsInteractionWorkspace({
             : companyScope
               ? getGemsInteractionsByCompany(context, companyScope.key)
               : getGemsInteractions(context),
+        initialActions !== undefined
+          ? Promise.resolve(initialActions)
+          : getActionRecords(context).catch(() => [] as GemsActionRecord[]),
         initialAutomations !== undefined
           ? Promise.resolve(initialAutomations)
-          : getAutomations(context).catch(() => [] as IAutomation[]),
+          : effectiveIsAdmin
+            ? getAutomations(context).catch(() => [] as IAutomation[])
+            : Promise.resolve([] as IAutomation[]),
         effectiveIsAdmin
           ? Promise.resolve([] as any[])
           : getComms(context).catch(() => [] as any[]),
       ]);
 
-      const legacyInteractions = true ? resolvedInteractions : fixedClient
-        ? await getGemsInteractionsByClient(context, fixedClient.ID)
-        : companyScope
-          ? await getGemsInteractionsByCompany(context, companyScope.key)
-          : await getGemsInteractions(context);
-
-      const legacyAutomations = resolvedAutomations;
-      void legacyClients; void legacyInteractions; void legacyAutomations;
-
       setClients(resolvedClients);
       setUsers(resolvedUsers);
       setInteractions(resolvedInteractions.filter(isGemsEligibleInteraction));
+      setActions(resolvedActions);
       setAutomations(resolvedAutomations);
       setComms(resolvedComms);
       setForm((current) => ({
@@ -510,21 +509,19 @@ export default function GemsInteractionWorkspace({
     [effectiveIsAdmin, interactions, comms, context, currentUserProfile],
   );
 
-  const userOwnedClients = useMemo(
-    () =>
-      effectiveIsAdmin
-        ? scopedClients
-        : scopedClients.filter((c) => isContactUpdatedByCurrentUser(c, userUpdatedClientIds, context, currentUserProfile)),
-    [effectiveIsAdmin, scopedClients, userUpdatedClientIds, context, currentUserProfile],
-  );
-
   const operationalItems = useMemo(() => {
+    const closedInteractionFollowUpIds = new Set(
+      actions
+        .filter((a) => a.Source === 'Interaction' && a.SourceId && (a.Status === 'Completed' || a.Status === 'Cancelled'))
+        .map((a) => String(a.SourceId)),
+    );
+
     const interactionItems = visibleInteractions
       .filter((item) => Boolean(item.FollowUpRequired || item.FollowUpDate))
+      .filter((item) => !closedInteractionFollowUpIds.has(String(item.ID)))
       .map((item) => {
-        const due = item.FollowUpDate ? new Date(item.FollowUpDate) : null;
-        const valid = !!due && !Number.isNaN(due.getTime());
-        const days = valid ? Math.round((due.getTime() - Date.now()) / 86400000) : null;
+        const due = parseLocalDate(item.FollowUpDate);
+        const days = getDaysUntilLocal(item.FollowUpDate);
         const priority: OperationalItem['priority'] = days !== null && days < 0 ? 'high' : days !== null && days <= 7 ? 'medium' : 'low';
         const accent = priority === 'high' ? '#F44336' : priority === 'medium' ? '#FF9800' : '#477BFF';
         const client = clients.find((entry) => String(entry.ID) === String(item.ClientID));
@@ -533,7 +530,7 @@ export default function GemsInteractionWorkspace({
           source: 'interaction' as const,
           title: item.ClientName || item.Title || 'Follow-up',
           subtitle: [client ? `${client.FirstName || ''} ${client.LastName || ''}`.trim() || client.CompanyName : item.CompanyName || 'Stakeholder', item.Agency || item.BusinessArm || '', item.Notes || item.Justification || ''].filter(Boolean).join(' - '),
-          dueDate: valid ? due!.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '',
+          dueDate: due ? due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '',
           clientId: String(item.ClientID || ''),
           clientName: item.ClientName || '',
           companyName: item.CompanyName || client?.CompanyName || '',
@@ -544,10 +541,11 @@ export default function GemsInteractionWorkspace({
         };
       });
 
-    const autoClients = effectiveIsAdmin ? scopedClients : userOwnedClients;
-    const autoItems = buildAutomationOperationalItems(automations, autoClients)
-      .filter((item) => !item.clientId || autoClients.some((sc) => String(sc.ID) === item.clientId))
-      .filter((item) => item.priority === 'high' || item.priority === 'medium');
+    const autoItems = effectiveIsAdmin
+      ? buildAutomationOperationalItems(automations, scopedClients)
+          .filter((item) => !item.clientId || scopedClients.some((sc) => String(sc.ID) === item.clientId))
+          .filter((item) => item.priority === 'high' || item.priority === 'medium')
+      : [];
 
     return [...interactionItems, ...autoItems]
       .sort((left, right) => {
@@ -555,7 +553,7 @@ export default function GemsInteractionWorkspace({
         return (order[left.priority] ?? 2) - (order[right.priority] ?? 2);
       })
       .slice(0, 6);
-  }, [visibleInteractions, clients, automations, scopedClients, userOwnedClients, effectiveIsAdmin]);
+  }, [visibleInteractions, actions, clients, automations, scopedClients, effectiveIsAdmin]);
 
   const entityDashboards = BUSINESS_ARMS.map((arm) => {
     const rows = dashboardRows(interactions, arm);

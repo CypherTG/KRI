@@ -116,8 +116,9 @@ function matchesIdentity(
     const label = normToken(raw);
     if (!label) continue;
     if (identity.tokens.has(label)) return true;
-    for (const token of identity.tokens) {
-      if (token.length >= 4 && (label.includes(token) || token.includes(label))) return true;
+    if (label.includes('@')) {
+      const local = label.split('@')[0]?.trim();
+      if (local && local.length >= 3 && identity.tokens.has(local)) return true;
     }
   }
   return false;
