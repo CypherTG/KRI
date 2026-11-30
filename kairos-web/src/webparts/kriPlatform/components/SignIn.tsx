@@ -223,7 +223,7 @@ export default function SignIn() {
               mb: 2,
             }}
           >
-            KRI
+            KAIROS
           </Typography>
 
           <Typography
