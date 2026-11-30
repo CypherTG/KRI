@@ -223,7 +223,7 @@ export default function SignIn() {
               mb: 2,
             }}
           >
-            Key Relationship Management.
+            KRI
           </Typography>
 
           <Typography
