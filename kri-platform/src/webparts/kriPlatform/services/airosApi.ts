@@ -4,7 +4,8 @@ import { getClients, getEngagements, getAllComms, getKRIUsers, getRawListItems, 
 import { resolveKriDataSiteUrl } from './siteConfig';
 
 // ─── Gemini direct integration ───────────────────────────────────────────────
-const GEMINI_API_KEY = 'AIzaSyDn8ol76m7a-mMrZxigiDMdnYTwguWtDR0';
+// Never commit an API key to client-side SPFx source; inject at runtime or proxy server-side.
+const GEMINI_API_KEY = '';
 const GEMINI_MODEL = 'gemini-3.1-flash-lite-preview';
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
 const MAX_TOOL_ROUNDS = 12;

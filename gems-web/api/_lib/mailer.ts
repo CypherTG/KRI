@@ -73,6 +73,10 @@ async function resolveResendApiKey(): Promise<string> {
   }
 }
 
+function gemsAppUrl(): string {
+  return (process.env.APP_URL || process.env.PUBLIC_APP_URL || 'https://gems.konstructumgroup.com').replace(/\/$/, '');
+}
+
 function readEnv(resolvedResendKey?: string): MailerConfig {
   const resendKey = (resolvedResendKey ?? process.env.RESEND_API_KEY ?? cachedDbResendKey ?? '').trim();
   if (resendKey) {
@@ -81,7 +85,7 @@ function readEnv(resolvedResendKey?: string): MailerConfig {
       from:
         process.env.RESEND_FROM?.trim()
         || process.env.SMTP_FROM?.trim()
-        || 'KONSTRUCTUM <notifications@mail.konstructum.com>',
+        || 'GEMS <gems@mail.konstructumgroup.com>',
       unsafeInProduction: false,
     };
   }
@@ -183,7 +187,7 @@ export function renderKonstructumEmail(options: BrandedEmailOptions): string {
     ? 'GEMS PLATFORM · GLOBAL ENGAGEMENT MEASUREMENT SYSTEM'
     : 'KAIROS PLATFORM · RELATIONSHIP MANAGEMENT SYSTEM';
   const logoUrl = isGems
-    ? 'https://konstructum-gems-six.vercel.app/konstructum-logo.png'
+    ? 'https://gems.konstructumgroup.com/konstructum-logo.png'
     : 'https://konstructum-kairos-one.vercel.app/konstructum-logo.png';
 
   const badgePalette: Record<string, { bg: string; text: string; border: string }> = {
@@ -696,8 +700,8 @@ export async function sendGemsReviewNotificationEmail(params: {
       : undefined,
     ctaLabel: hasFollowUp ? 'View GEMS Calendar & Actions' : 'Open GEMS Dashboard',
     ctaUrl: hasFollowUp
-      ? 'https://konstructum-gems-six.vercel.app/gems/schedule'
-      : 'https://konstructum-gems-six.vercel.app/gems/dashboard',
+      ? 'https://gems.konstructumgroup.com/gems/schedule'
+      : 'https://gems.konstructumgroup.com/gems/dashboard',
     footerNote: 'Weekly data submissions are due every Friday for Business Alignment Meeting (BAM) executive reporting.',
   });
 
@@ -711,7 +715,7 @@ export async function sendGemsReviewNotificationEmail(params: {
     params.notes ? `Notes: ${params.notes}` : '',
     params.adminComment ? `Admin Feedback: ${params.adminComment}` : '',
     '',
-    'Open GEMS: https://konstructum-gems-six.vercel.app/gems/dashboard',
+    'Open GEMS: https://gems.konstructumgroup.com/gems/dashboard',
   ]
     .filter(Boolean)
     .join('\n');

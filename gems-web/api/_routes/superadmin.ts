@@ -276,7 +276,7 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
       if (body.sendEmail !== false) {
         try {
           const ssoToken = await issueSessionToken(String(savedUser.id), email);
-          const gemsUrl = `https://konstructum-gems-six.vercel.app/?sso_token=${encodeURIComponent(ssoToken)}`;
+          const gemsUrl = `https://gems.konstructumgroup.com/?sso_token=${encodeURIComponent(ssoToken)}`;
           const roleLabel = isSuper ? 'Super Administrator' : isAdmin ? 'Administrator' : 'Corporate User';
           const html = renderKonstructumEmail({
             platform: 'GEMS',
@@ -399,7 +399,7 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
       return sendJson(res, 200, {
         ssoToken,
         email: targetUser.email,
-        gemsSsoUrl: `https://konstructum-gems-six.vercel.app/?sso_token=${encodeURIComponent(ssoToken)}`,
+        gemsSsoUrl: `https://gems.konstructumgroup.com/?sso_token=${encodeURIComponent(ssoToken)}`,
         kairosSsoUrl: `https://konstructum-kairos-one.vercel.app/?sso_token=${encodeURIComponent(ssoToken)}`,
       });
     }

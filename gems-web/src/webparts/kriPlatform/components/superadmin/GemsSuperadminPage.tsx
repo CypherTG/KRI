@@ -1213,7 +1213,7 @@ export default function GemsSuperadminPage({ context }: { context: KriContext })
                     </Typography>
                     <Stack spacing={1.25}>
                       <Box sx={{ p: 1.5, borderRadius: 2, background: '#F1F5F9', fontFamily: 'monospace', fontSize: '0.78rem' }}>
-                        <strong>GEMS Intranet SSO URL:</strong> https://konstructum-gems-six.vercel.app/?intranet_email=&#123;&#123;user.email&#125;&#125;
+                        <strong>GEMS Intranet SSO URL:</strong> https://gems.konstructumgroup.com/?intranet_email=&#123;&#123;user.email&#125;&#125;
                       </Box>
                       <Box sx={{ p: 1.5, borderRadius: 2, background: '#F1F5F9', fontFamily: 'monospace', fontSize: '0.78rem' }}>
                         <strong>KAIROS Intranet SSO URL:</strong> https://konstructum-kairos-one.vercel.app/?intranet_email=&#123;&#123;user.email&#125;&#125;

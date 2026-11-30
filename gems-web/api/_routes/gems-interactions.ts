@@ -291,14 +291,14 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
           notesTitle: 'Meeting Notes & Justification',
           notesBody: String(row.notes || row.justification || ''),
           ctaLabel: 'Review & Classify in GEMS',
-          ctaUrl: 'https://konstructum-gems-six.vercel.app/gems/review',
+          ctaUrl: 'https://gems.konstructumgroup.com/gems/review',
         });
         await sendPlatformEmail({
           to: adminList,
           subject: `GEMS Pending Review: ${row.client_name} (${category}) — ${agency}`,
-          text: `${user.displayName} logged a ${interactionType} with ${row.client_name} (${agency}) as ${category}. Review in GEMS: https://konstructum-gems-six.vercel.app/gems/review`,
+          text: `${user.displayName} logged a ${interactionType} with ${row.client_name} (${agency}) as ${category}. Review in GEMS: https://gems.konstructumgroup.com/gems/review`,
           html,
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
 
@@ -320,7 +320,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
           user.displayName,
           String(user.id),
         ],
-      ).catch(() => {});
+      ).catch(() => { });
 
       const admins = await raw<any>(`SELECT email FROM users WHERE is_admin = TRUE AND is_active = TRUE`).catch(() => []);
       const adminEmails = admins.map((a) => String(a.email || '')).filter(Boolean);
@@ -342,14 +342,14 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
           notesTitle: 'Meeting Notes & Qualification Justification',
           notesBody: row.notes || '',
           ctaLabel: 'Review in GEMS',
-          ctaUrl: 'https://konstructum-gems-six.vercel.app/gems/review',
+          ctaUrl: 'https://gems.konstructumgroup.com/gems/review',
         });
         await sendPlatformEmail({
           to: adminEmails,
           subject: `GEMS Executive Involvement Request — ${row.client_name} (${agency})`,
           text: `${user.displayName} requested Executive Management involvement for ${row.client_name} (${agency}).`,
           html,
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
 

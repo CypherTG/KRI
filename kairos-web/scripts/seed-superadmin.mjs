@@ -12,8 +12,12 @@ const dbUrl = match[1].replace(/["']/g, '').trim();
 const sql = postgres(dbUrl, { ssl: 'require', max: 1 });
 
 async function run() {
-  const email = 'bellogbolahan247@gmail.com';
-  const password = 'KairosAdmin2026!';
+  const email = String(process.env.ADMIN_EMAIL || 'bellogbolahan247@gmail.com').trim();
+  const password = String(process.env.ADMIN_PASSWORD || '').trim();
+  if (!password) {
+    console.error('Set ADMIN_PASSWORD before running seed-superadmin.mjs');
+    process.exit(1);
+  }
   const hash = await bcrypt.hash(password, 10);
   
   await sql`UPDATE users 
