@@ -2,7 +2,7 @@ import { requireSession, requireAdmin } from '../_lib/auth.js';
 import { methodGuard, readJson, sendJson, HttpError, optionalString, toDateOnly } from '../_lib/http.js';
 import { raw, rawOne } from '../_lib/db.js';
 import { mapGemsCompliance, mapGemsAction, mapGemsAudit } from '../_lib/gemsMappers.js';
-import { storeFile, removeFile, blobEnabled, BlobUnavailableError } from '../_lib/blob.js';
+import { storeFile, removeFile, blobEnabled, BlobUnavailableError, streamStoredFile } from '../_lib/blob.js';
 
 /**
  * Compliance records — permits, licences, obligations, filings.
@@ -288,13 +288,40 @@ async function auditHandler(req: any, res: any) {
 }
 
 /**
- * Compliance document upload.
+ * Compliance document upload & streaming view.
  *
+ *   GET    /api/gems/compliance/document?recordId=…[&download=1]
  *   POST   /api/gems/compliance/document   { id, fileName, contentType, base64 }
  *   DELETE /api/gems/compliance/document?id=…&recordId=…
  */
 async function complianceDocumentHandler(req: any, res: any) {
   const user = await requireSession(req);
+
+  if (req.method === 'GET') {
+    const recordId = String(req.query.recordId ?? req.query.id ?? '').trim();
+    if (!recordId) throw new HttpError(400, 'A record id is required.');
+
+    const existing = await rawOne<any>('SELECT * FROM gems_compliance WHERE id = $1', [recordId]);
+    if (!existing) throw new HttpError(404, 'Record not found.');
+
+    let docs: Array<{ name?: string; url?: string; contentType?: string }> = [];
+    try {
+      docs = JSON.parse(existing.documents_json || '[]');
+    } catch {
+      docs = [];
+    }
+    const idx = Math.max(0, Number(req.query.index ?? 0) || 0);
+    const targetDoc = docs[idx] ?? docs[0];
+    const targetUrl = targetDoc?.url || existing.document_blob_path;
+    const streamed = await streamStoredFile(res, {
+      urlOrPath: targetUrl,
+      fileName: targetDoc?.name || 'compliance-document',
+      contentType: targetDoc?.contentType || undefined,
+      download: String(req.query.download ?? '') === '1',
+    });
+    if (streamed) return;
+    throw new HttpError(404, 'Document contents not available.');
+  }
 
   if (req.method === 'DELETE') {
     const recordId = String(req.query.recordId ?? '').trim();
@@ -323,6 +350,10 @@ async function complianceDocumentHandler(req: any, res: any) {
   if (buffer.length > 8 * 1024 * 1024) throw new HttpError(400, 'That file is larger than 8 MB.');
   if (!blobEnabled()) throw new BlobUnavailableError();
 
+  if (existing.document_blob_path) {
+    await removeFile(existing.document_blob_path);
+  }
+
   const safeName = String(body.fileName ?? 'document')
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .slice(0, 100) || 'document';
@@ -334,6 +365,7 @@ async function complianceDocumentHandler(req: any, res: any) {
   const documents = [{
     name: safeName,
     url: stored.url,
+    contentType: stored.contentType,
     size: stored.size,
     uploadedAt: new Date().toISOString(),
     uploadedBy: user.email,
@@ -358,6 +390,6 @@ async function complianceDocumentHandler(req: any, res: any) {
 const COMPLIANCE = methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], complianceHandler);
 const ACTIONS = methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], actionsHandler);
 const AUDIT = methodGuard(['GET', 'POST'], auditHandler);
-const DOCUMENT = methodGuard(['POST', 'DELETE'], complianceDocumentHandler);
+const DOCUMENT = methodGuard(['GET', 'POST', 'DELETE'], complianceDocumentHandler);
 
 export { COMPLIANCE as gemsComplianceHandler, ACTIONS as gemsActionsHandler, AUDIT as gemsAuditHandler, DOCUMENT as gemsComplianceDocumentHandler };

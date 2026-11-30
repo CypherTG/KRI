@@ -1,7 +1,7 @@
 import { requireSession, invalidateSessionCache, USER_PUBLIC_COLUMNS } from '../_lib/auth.js';
 import { methodGuard, readJson, sendJson, HttpError } from '../_lib/http.js';
 import { rawOne } from '../_lib/db.js';
-import { storeFile, removeFile, blobEnabled, BlobUnavailableError } from '../_lib/blob.js';
+import { storeFile, removeFile, blobEnabled, BlobUnavailableError, streamStoredFile } from '../_lib/blob.js';
 import { mapUser } from '../_lib/mappers.js';
 
 /**
@@ -41,26 +41,14 @@ export default methodGuard(['GET', 'POST', 'DELETE'], async (req, res) => {
 
   if (req.method === 'GET') {
     const userId = String(req.query.userId || session.id).trim();
-    const row = await rawOne<any>('SELECT profile_photo FROM users WHERE id = $1', [userId]);
-    const photo = String(row?.profile_photo || '');
-    if (!photo) {
-      res.status(404).end();
-      return;
-    }
-    if (photo.startsWith('data:')) {
-      const match = photo.match(/^data:([^;]+);base64,(.+)$/);
-      if (match) {
-        const buf = Buffer.from(match[2], 'base64');
-        res.status(200);
-        res.setHeader('Content-Type', match[1]);
-        res.setHeader('Cache-Control', 'private, max-age=300');
-        res.end(buf);
-        return;
-      }
-    }
-    res.status(302);
-    res.setHeader('Location', photo);
-    res.end();
+    const row = await rawOne<any>('SELECT profile_photo, profile_photo_path FROM users WHERE id = $1', [userId]);
+    const streamed = await streamStoredFile(res, {
+      urlOrPath: row?.profile_photo || row?.profile_photo_path,
+      fileName: 'profile-photo',
+      contentType: 'image/jpeg',
+    });
+    if (streamed) return;
+    res.status(404).end();
     return;
   }
 
@@ -124,8 +112,9 @@ export default methodGuard(['GET', 'POST', 'DELETE'], async (req, res) => {
     [session.id],
   );
 
-  const publicUrl = stored.url.startsWith('data:')
-    ? `/api/profile-photo?userId=${session.id}&t=${Date.now()}`
-    : stored.url;
+  const publicUrl =
+    stored.url.startsWith('data:') || !stored.url.includes('.public.blob.vercel-storage.com')
+      ? `/api/profile-photo?userId=${session.id}&t=${Date.now()}`
+      : stored.url;
   return sendJson(res, 200, { profilePhoto: publicUrl, user: mapUser(row) });
 });

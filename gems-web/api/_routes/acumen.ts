@@ -3,7 +3,7 @@ import { methodGuard, readJson, sendJson, optionalString, HttpError } from '../_
 import { raw, rawOne } from '../_lib/db.js';
 import { scopeSql, canSeeEverything, CLIENT_OWNERS } from '../_lib/scope.js';
 import { mapAcumen } from '../_lib/mappers.js';
-import { storeFile, removeFile, sanitizeFileName, blobEnabled, BlobUnavailableError } from '../_lib/blob.js';
+import { storeFile, removeFile, sanitizeFileName, blobEnabled, BlobUnavailableError, streamStoredFile } from '../_lib/blob.js';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const ALLOWED = [
@@ -39,22 +39,13 @@ export default methodGuard(['GET', 'POST', 'DELETE'], async (req, res) => {
     if (downloadId && !req.query.companyKey) {
       const row = await rawOne<any>('SELECT * FROM company_acumen WHERE id = $1', [downloadId]);
       if (!row) throw new HttpError(404, 'Document not found.');
-      const fileUrl = String(row.file_url || '');
-      if (/^https?:\/\//i.test(fileUrl)) {
-        res.writeHead(302, { Location: fileUrl });
-        return res.end();
-      }
-      if (fileUrl.startsWith('data:')) {
-        const match = fileUrl.match(/^data:([^;]+);base64,(.+)$/);
-        if (match) {
-          const contentType = match[1] || row.content_type || 'application/octet-stream';
-          const buffer = Buffer.from(match[2], 'base64');
-          res.setHeader('Content-Type', contentType);
-          res.setHeader('Content-Length', buffer.length);
-          res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(row.file_name || 'document')}"`);
-          return res.end(buffer);
-        }
-      }
+      const streamed = await streamStoredFile(res, {
+        urlOrPath: row.file_url || row.blob_path,
+        fileName: String(row.file_name || 'document'),
+        contentType: String(row.content_type || 'application/octet-stream'),
+        download: String(req.query.download ?? '') === '1',
+      });
+      if (streamed) return;
       throw new HttpError(404, 'Document contents not available.');
     }
 

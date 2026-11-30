@@ -262,6 +262,11 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     });
 
     // Notify Administrators when a new interaction is submitted for review
+    const envAdminEmails = String(process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.includes('@'));
+
     if (initialStatus === 'Pending Review') {
       const adminRows = await raw<{ email: string }>(
         `SELECT email FROM users WHERE is_admin = TRUE AND is_active = TRUE AND COALESCE(email, '') <> ''`,
@@ -269,6 +274,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
       const adminList = Array.from(
         new Set<string>([
           ...adminRows.map((a) => String(a.email).trim().toLowerCase()),
+          ...envAdminEmails,
           'mbello@konstructum.com',
         ]),
       ).filter((e) => e.includes('@'));
@@ -323,7 +329,12 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
       ).catch(() => { });
 
       const admins = await raw<any>(`SELECT email FROM users WHERE is_admin = TRUE AND is_active = TRUE`).catch(() => []);
-      const adminEmails = admins.map((a) => String(a.email || '')).filter(Boolean);
+      const adminEmails = Array.from(
+        new Set<string>([
+          ...admins.map((a) => String(a.email || '').trim().toLowerCase()),
+          ...envAdminEmails,
+        ]),
+      ).filter((e) => e.includes('@'));
       if (adminEmails.length > 0) {
         const html = renderKonstructumEmail({
           platform: 'GEMS',

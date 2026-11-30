@@ -15,10 +15,11 @@ import { CompanyAcumenRecord, getCompanyAcumenRecords, getGemsInteractions, save
 import { useGemsViewMode } from '../../utils/gemsRbac';
 import { useStore } from '../../store/useStore';
 import KriStageBadge from '../shared/KriStageBadge';
+import DocumentViewerDialog, { type DocumentViewerTarget } from '../shared/DocumentViewerDialog';
 import GemsInteractionWorkspace from '../gems/GemsInteractionWorkspace';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import DescriptionIcon from '@mui/icons-material/Description';
 
 interface Props {
@@ -40,6 +41,7 @@ export default function GemsAgencyDetail({ context }: Props) {
   const [uploadError, setUploadError] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
   const [docSearch, setDocSearch] = useState('');
+  const [viewerDoc, setViewerDoc] = useState<DocumentViewerTarget | null>(null);
 
   const filteredAcumen = useMemo(() => {
     if (!docSearch.trim()) return acumen;
@@ -276,18 +278,26 @@ export default function GemsAgencyDetail({ context }: Props) {
                           {doc.UploadedAt ? ` on ${new Date(doc.UploadedAt).toLocaleDateString()}` : ''}
                         </Typography>
                         {doc.FileUrl && (
-                          <Link
-                            href={doc.FileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <Button
+                            size="small"
+                            variant="text"
+                            startIcon={<VisibilityOutlinedIcon sx={{ fontSize: 15 }} />}
+                            onClick={() =>
+                              setViewerDoc({
+                                title: doc.Title || doc.FileName || 'Agency Document',
+                                fileName: doc.FileName || 'document',
+                                apiUrl: `/api/acumen?downloadId=${encodeURIComponent(String(doc.ID))}`,
+                              })
+                            }
                             sx={{
-                              display: 'inline-flex', alignItems: 'center', gap: 0.3,
-                              fontSize: '0.75rem', fontWeight: 700, color: '#477BFF', mt: 0.6,
-                              textDecoration: 'none', '&:hover': { textDecoration: 'underline' },
+                              mt: 0.5, px: 0.75, py: 0.2, minHeight: 0,
+                              fontSize: '0.75rem', fontWeight: 700, color: '#477BFF',
+                              textTransform: 'none',
+                              '&:hover': { backgroundColor: '#EFF4FF' },
                             }}
                           >
-                            <OpenInNewIcon sx={{ fontSize: 14 }} /> Open document
-                          </Link>
+                            View document
+                          </Button>
                         )}
                       </Box>
                     </Box>
@@ -307,6 +317,8 @@ export default function GemsAgencyDetail({ context }: Props) {
           </Paper>
         </Grid>
       </Grid>
+
+      <DocumentViewerDialog document={viewerDoc} onClose={() => setViewerDoc(null)} />
     </Box>
   );
 }

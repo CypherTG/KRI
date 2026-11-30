@@ -2,7 +2,7 @@ import { requireSession } from '../_lib/auth.js';
 import { methodGuard, readJson, sendJson, HttpError } from '../_lib/http.js';
 import { raw, rawOne } from '../_lib/db.js';
 import { assertClientWritable, assertClientReadable } from '../_lib/scope.js';
-import { storeFile, removeFile, blobEnabled, BlobUnavailableError } from '../_lib/blob.js';
+import { storeFile, removeFile, blobEnabled, BlobUnavailableError, streamStoredFile } from '../_lib/blob.js';
 import { mapBiodata } from '../_lib/mappers.js';
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -16,8 +16,26 @@ const ALLOWED_PREFIX = 'image/';
  * clients.photo_url, which is what makes the avatar propagate app-wide —
  * exactly the mirroring the SPFx app did after a list-item attachment upload.
  */
-export default methodGuard(['POST', 'DELETE'], async (req, res) => {
+export default methodGuard(['GET', 'POST', 'DELETE'], async (req, res) => {
   const user = await requireSession(req);
+
+  if (req.method === 'GET') {
+    const contactId = String(req.query.contactId ?? '').trim();
+    if (!contactId) throw new HttpError(400, 'A contact id is required.');
+    await assertClientReadable(user, contactId);
+    const row = await rawOne<any>(
+      'SELECT photo_blob_path, profile_photo_url FROM biodata WHERE contact_id = $1',
+      [contactId],
+    );
+    const streamed = await streamStoredFile(res, {
+      urlOrPath: row?.photo_blob_path || row?.profile_photo_url,
+      fileName: 'contact-photo',
+      contentType: 'image/jpeg',
+    });
+    if (streamed) return;
+    res.status(404).end();
+    return;
+  }
 
   if (req.method === 'DELETE') {
     const contactId = String(req.query.contactId ?? '').trim();
@@ -64,7 +82,11 @@ export default methodGuard(['POST', 'DELETE'], async (req, res) => {
      RETURNING *`,
     [contactId, stored.pathname, stored.url],
   );
-  await raw('UPDATE clients SET photo_url = $2 WHERE id = $1', [contactId, stored.url]);
+  const viewUrl =
+    stored.url.startsWith('data:') || !stored.url.includes('.public.blob.vercel-storage.com')
+      ? `/api/biodata-photo?contactId=${encodeURIComponent(contactId)}&t=${Date.now()}`
+      : stored.url;
+  await raw('UPDATE clients SET photo_url = $2 WHERE id = $1', [contactId, viewUrl]);
 
   await assertClientReadable(user, contactId);
   const row = await rawOne<any>(
@@ -74,5 +96,5 @@ export default methodGuard(['POST', 'DELETE'], async (req, res) => {
     [contactId],
   );
 
-  return sendJson(res, 200, { biodata: mapBiodata(row ?? upserted), url: stored.url, pathname: stored.pathname });
+  return sendJson(res, 200, { biodata: mapBiodata(row ?? upserted), url: viewUrl, pathname: stored.pathname });
 });

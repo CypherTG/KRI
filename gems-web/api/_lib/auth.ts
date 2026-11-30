@@ -11,7 +11,12 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
  * SUPERADMIN_EMAILS / ADMIN_EMAILS env vars.
  */
 export const DEFAULT_SUPERADMIN_EMAILS = ['mbello@konstructum.com'];
-export const DEFAULT_ADMIN_EMAILS = ['mbello@konstructum.com', 'onechief011@gmail.com'];
+export const DEFAULT_ADMIN_EMAILS = [
+  'mbello@konstructum.com',
+  'onechief011@gmail.com',
+  'kbot@konstructum.com',
+  'aawobokun@konstructum.com',
+];
 
 export function superAdminEmails(): string[] {
   const configured = String(process.env.SUPERADMIN_EMAILS || '')
@@ -270,7 +275,7 @@ export function invalidateSessionCache(userId?: string): void {
 export const USER_PUBLIC_COLUMNS = `
   id, email, display_name, title, job_title, department,
   CASE
-    WHEN profile_photo LIKE 'data:%' THEN '/api/profile-photo?userId=' || id::text
+    WHEN profile_photo LIKE 'data:%' OR profile_photo LIKE '%blob.vercel-storage.com%' THEN '/api/profile-photo?userId=' || id::text
     ELSE coalesce(profile_photo, '')
   END AS profile_photo,
   is_admin, COALESCE(is_superadmin, false) AS is_superadmin, is_active,

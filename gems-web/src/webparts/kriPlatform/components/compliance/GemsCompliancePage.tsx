@@ -18,6 +18,8 @@ import { createActionRecord, uploadComplianceAttachment, getComplianceAttachment
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import DocumentViewerDialog, { DocumentViewerTarget } from '../shared/DocumentViewerDialog';
 
 interface Props { context: KriContext; }
 
@@ -288,6 +290,7 @@ function ViewComplianceDialog({ record, onClose, context, onUpdated }: { record:
   const [attachments, setAttachments] = useState<Array<{ fileName: string; serverRelativeUrl: string }>>([]);
   const [attachmentsLoading, setAttachmentsLoading] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [viewerDoc, setViewerDoc] = useState<DocumentViewerTarget | null>(null);
   const [editing, setEditing] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -434,26 +437,58 @@ function ViewComplianceDialog({ record, onClose, context, onUpdated }: { record:
                   {attachments.length === 0 && documents.length === 0 && (
                     <Typography sx={{ fontSize: '0.82rem', color: '#B0BEC5', py: 0.5 }}>No documents attached.</Typography>
                   )}
-                  {documents.map((doc, idx) => (
-                    <Box key={`doc-${idx}`} sx={{ p: 1, borderRadius: 1, background: '#FAFBFC', border: '1px solid #E8ECF0', mb: 0.5 }}>
+                  {(attachments.length > 0
+                    ? attachments.map((att, idx) => ({ name: att.fileName, url: att.serverRelativeUrl, idx }))
+                    : documents.map((doc, idx) => ({ name: doc.name, url: doc.url, idx }))
+                  ).map((doc) => (
+                    <Box
+                      key={`doc-${doc.idx}`}
+                      sx={{
+                        p: 1,
+                        borderRadius: 1,
+                        background: '#FAFBFC',
+                        border: '1px solid #E8ECF0',
+                        mb: 0.5,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                      }}
+                    >
+                      <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
+                        <AttachFileIcon sx={{ fontSize: 16, color: '#64748B', flexShrink: 0 }} />
+                        <Typography noWrap sx={{ fontSize: '0.82rem', fontWeight: 600, color: '#1A1D23' }}>
+                          {doc.name || `Document ${doc.idx + 1}`}
+                        </Typography>
+                      </Stack>
                       {doc.url ? (
-                        <Link href={doc.url} target="_blank" rel="noopener" sx={{ fontSize: '0.82rem', color: '#477BFF', fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' }, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                          <UploadFileIcon sx={{ fontSize: 16 }} /> {doc.name || 'View Document'}
-                        </Link>
+                        <Button
+                          size="small"
+                          variant="text"
+                          startIcon={<VisibilityOutlinedIcon sx={{ fontSize: 15 }} />}
+                          onClick={() =>
+                            setViewerDoc({
+                              title: doc.name || record.Title || 'Compliance Document',
+                              fileName: doc.name || `compliance-${record.ID}-${doc.idx + 1}`,
+                              apiUrl: `/api/gems/compliance/document?recordId=${encodeURIComponent(String(record.ID))}&index=${doc.idx}`,
+                            })
+                          }
+                          sx={{
+                            flexShrink: 0,
+                            px: 0.75,
+                            py: 0.2,
+                            minHeight: 0,
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            color: '#477BFF',
+                            textTransform: 'none',
+                            '&:hover': { backgroundColor: '#EFF4FF' },
+                          }}
+                        >
+                          View Document
+                        </Button>
                       ) : (
-                        <Typography sx={{ fontSize: '0.82rem', color: '#7B8FA6' }}>No document URL</Typography>
-                      )}
-                    </Box>
-                  ))}
-                  {attachments.map((att, idx) => (
-                    <Box key={`att-${idx}`} sx={{ p: 1, borderRadius: 1, background: '#FAFBFC', border: '1px solid #E8ECF0', mb: 0.5 }}>
-                      <Link href={att.serverRelativeUrl} target="_blank" rel="noopener" sx={{ fontSize: '0.82rem', color: '#477BFF', fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' }, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <AttachFileIcon sx={{ fontSize: 16 }} /> {att.fileName}
-                      </Link>
-                      {isImage(att.fileName) && (
-                        <Box sx={{ mt: 0.5, borderRadius: 1, overflow: 'hidden', maxHeight: 160 }}>
-                          <img src={att.serverRelativeUrl} alt={att.fileName} style={{ width: '100%', maxHeight: 160, objectFit: 'cover' }} />
-                        </Box>
+                        <Typography sx={{ fontSize: '0.78rem', color: '#7B8FA6' }}>No document URL</Typography>
                       )}
                     </Box>
                   ))}
@@ -516,6 +551,8 @@ function ViewComplianceDialog({ record, onClose, context, onUpdated }: { record:
           </Button>
         </DialogActions>
       </Dialog>
+
+      <DocumentViewerDialog document={viewerDoc} onClose={() => setViewerDoc(null)} />
     </>
   );
 }
