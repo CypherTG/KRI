@@ -10,6 +10,7 @@ import {
   Divider,
   FormControl,
   FormControlLabel,
+  InputAdornment,
   InputLabel,
   LinearProgress,
   MenuItem,
@@ -55,8 +56,14 @@ import {
 import { useGemsViewMode } from '../../utils/gemsRbac';
 import { useStore } from '../../store/useStore';
 import { useNavigate } from 'react-router-dom';
+import SearchIcon from '@mui/icons-material/Search';
 import OperationalQueue from '../shared/OperationalQueue';
 import { buildAutomationOperationalItems, OperationalItem } from '../../utils/operations';
+import {
+  buildContactPickerOptions,
+  ContactOptionItem,
+  formatRelativeDays,
+} from '../../utils/contactSearch';
 
 type Category = keyof typeof GEMS_CATEGORY_POINTS;
 type BusinessArm = 'INTERKONSTRUCT' | 'KCC' | 'PMT7' | 'NGNEERED PROJECTS';
@@ -380,6 +387,7 @@ export default function GemsInteractionWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [contactQuery, setContactQuery] = useState('');
   const [form, setForm] = useState({
     clientId: fixedClient?.ID || '',
     targetUserId: currentUserName,
@@ -466,7 +474,7 @@ export default function GemsInteractionWorkspace({
       setComms(resolvedComms);
       setForm((current) => ({
         ...current,
-        clientId: fixedClient?.ID || current.clientId || resolvedClients[0]?.ID || '',
+        clientId: fixedClient?.ID || current.clientId || '',
         targetUserId: current.targetUserId || currentUserName,
       }));
     } catch (err: any) {
@@ -496,6 +504,28 @@ export default function GemsInteractionWorkspace({
       .reduce((sum, item) => sum + Number(item.Points || 0), 0)
     : 0;
   const executiveThresholdMet = selectedCompanyMonthPoints >= 20;
+  const personalInteractions = useMemo(
+    () => interactions.filter((item) => isInteractionUploadedByCurrentUser(item, context, currentUserProfile)),
+    [interactions, context, currentUserProfile],
+  );
+
+  const contactOptions = useMemo(
+    () =>
+      buildContactPickerOptions({
+        clients: scopedClients,
+        userInteractions: personalInteractions,
+        allInteractions: interactions,
+        isSearching: Boolean(contactQuery.trim()),
+        maxRecent: 5,
+      }),
+    [scopedClients, personalInteractions, interactions, contactQuery],
+  );
+
+  const selectedContactOption = useMemo(
+    () => contactOptions.find((opt) => opt.id === String(form.clientId)) || null,
+    [contactOptions, form.clientId],
+  );
+
   const visibleInteractions = useMemo(
     () =>
       effectiveIsAdmin
@@ -789,24 +819,164 @@ export default function GemsInteractionWorkspace({
               </Alert>
             )}
             {!fixedClient && scopedClients.length > 0 && (
-              <FormControl fullWidth size="small">
-                <InputLabel id="gems-workspace-client-label">Synced contact</InputLabel>
-                <Select
-                  labelId="gems-workspace-client-label"
-                  label="Synced contact"
-                  value={form.clientId}
-                  onChange={(event) => setForm((current) => ({ ...current, clientId: String(event.target.value) }))}
-                >
-                  <MenuItem value="">
-                    <em>Select a contact</em>
-                  </MenuItem>
-                  {scopedClients.map((client) => (
-                    <MenuItem key={client.ID} value={String(client.ID)}>
-                      {clientLabel(client)} {client.CompanyName ? `- ${client.CompanyName}` : ''}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+              <Autocomplete<ContactOptionItem>
+                size="small"
+                fullWidth
+                options={contactOptions}
+                value={selectedContactOption}
+                groupBy={(option) => option.groupLabel}
+                getOptionLabel={(option) =>
+                  option.companyDisplay && option.companyDisplay !== 'Unassigned'
+                    ? `${option.label} — ${option.companyDisplay}`
+                    : option.label
+                }
+                isOptionEqualToValue={(option, value) => option.id === value.id}
+                onInputChange={(_, newInputValue, reason) => {
+                  if (reason === 'input' || reason === 'clear') {
+                    setContactQuery(newInputValue);
+                  } else if (reason === 'reset') {
+                    setContactQuery('');
+                  }
+                }}
+                onChange={(_, newValue) => {
+                  setForm((current) => ({
+                    ...current,
+                    clientId: newValue ? newValue.id : '',
+                  }));
+                }}
+                filterOptions={(options, state) => {
+                  const raw = state.inputValue.trim().toLowerCase();
+                  if (!raw) return options;
+                  const tokens = raw.split(/\s+/).filter(Boolean);
+                  return options.filter((opt) => tokens.every((tok) => opt.searchText.includes(tok)));
+                }}
+                noOptionsText={
+                  <Stack spacing={1} sx={{ py: 0.5 }}>
+                    <Typography sx={{ fontSize: '0.82rem', color: '#64748B' }}>
+                      No matching stakeholder found for &ldquo;{contactQuery.trim()}&rdquo;.
+                    </Typography>
+                    <Stack direction="row" spacing={1}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          const envUrl = (import.meta as any).env?.VITE_KAIROS_URL;
+                          const isLocal = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+                          const kairosUrl = envUrl ? String(envUrl).replace(/\/$/, '') : isLocal ? `${window.location.protocol}//${window.location.hostname}:4321` : 'https://konstructum-kairos-one.vercel.app';
+                          window.open(`${kairosUrl}/add-contact`, '_blank', 'noopener,noreferrer');
+                        }}
+                        sx={{ fontSize: '0.75rem', fontWeight: 700, borderRadius: 1.5 }}
+                      >
+                        Add in KAIROS
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="text"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          void refresh();
+                        }}
+                        sx={{ fontSize: '0.75rem', fontWeight: 700, borderRadius: 1.5 }}
+                      >
+                        Check Again
+                      </Button>
+                    </Stack>
+                  </Stack>
+                }
+                renderGroup={(params) => (
+                  <li key={params.key}>
+                    <Box
+                      sx={{
+                        position: 'sticky',
+                        top: -8,
+                        zIndex: 1,
+                        px: 1.75,
+                        py: 0.65,
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                        letterSpacing: '0.06em',
+                        textTransform: 'uppercase',
+                        color: params.group.startsWith('Recent') ? '#0F766E' : '#475569',
+                        backgroundColor: params.group.startsWith('Recent') ? '#F0FDFA' : '#F8FAFC',
+                        borderBottom: '1px solid #E2E8F0',
+                        borderTop: '1px solid #F1F5F9',
+                      }}
+                    >
+                      {params.group}
+                    </Box>
+                    <ul style={{ padding: 0, margin: 0 }}>{params.children}</ul>
+                  </li>
+                )}
+                renderOption={(props, option) => {
+                  const catPalette: Record<string, { bg: string; color: string }> = {
+                    'Crown Jewel': { bg: '#FFFBEB', color: '#B45309' },
+                    Pearl: { bg: '#F0FDFA', color: '#0F766E' },
+                    Coral: { bg: '#FFF7ED', color: '#C2410C' },
+                    Ruby: { bg: '#EEF2FF', color: '#4338CA' },
+                  };
+                  const badge = option.lastCategory ? catPalette[option.lastCategory] : null;
+                  const relTime = formatRelativeDays(option.lastInteractionDays);
+                  const subParts = [
+                    option.client.JobTitle,
+                    option.companyDisplay !== 'Unassigned' ? option.companyDisplay : '',
+                  ].filter(Boolean);
+
+                  return (
+                    <li {...props} key={`${option.isRecent ? 'recent' : 'all'}-${option.id}`}>
+                      <Box sx={{ width: '100%', py: 0.35 }}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                          <Typography sx={{ fontWeight: 700, fontSize: '0.86rem', color: '#0F172A' }}>
+                            {option.label}
+                          </Typography>
+                          <Stack direction="row" spacing={0.6} alignItems="center" sx={{ flexShrink: 0 }}>
+                            {option.lastCategory && badge && (
+                              <Chip
+                                label={option.lastCategory}
+                                size="small"
+                                sx={{
+                                  height: 19,
+                                  fontSize: '0.65rem',
+                                  fontWeight: 700,
+                                  backgroundColor: badge.bg,
+                                  color: badge.color,
+                                }}
+                              />
+                            )}
+                            {relTime && (
+                              <Typography sx={{ fontSize: '0.68rem', fontWeight: 600, color: '#64748B' }}>
+                                {relTime}
+                              </Typography>
+                            )}
+                          </Stack>
+                        </Stack>
+                        <Typography sx={{ fontSize: '0.75rem', color: '#64748B', mt: 0.15 }}>
+                          {subParts.length > 0 ? subParts.join(' · ') : option.client.Email || 'Synced contact'}
+                        </Typography>
+                      </Box>
+                    </li>
+                  );
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Synced contact"
+                    placeholder="Type name, company, agency (e.g. NUPRC), or job title..."
+                    helperText="Recent contacts appear first; type a company or agency name to browse its contacts."
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <>
+                          <InputAdornment position="start" sx={{ pl: 0.5 }}>
+                            <SearchIcon sx={{ fontSize: 18, color: '#94A3B8' }} />
+                          </InputAdornment>
+                          {params.InputProps.startAdornment}
+                        </>
+                      ),
+                    }}
+                  />
+                )}
+              />
             )}
 
             {fixedClient && (
