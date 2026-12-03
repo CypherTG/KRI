@@ -42,6 +42,7 @@ function getDashboardMenuProps() {
   return { disableScrollLock: true };
 }
 import { getVisibleKriDataset } from '../../services/kairosScopedData';
+import { getClientOwnerLabel, getClientCreatorLabel } from '../../utils/kairosPermissions';
 import { useStore } from '../../store/useStore';
 import { DashboardSkeleton } from '../shared/LoadingState';
 import {
@@ -928,6 +929,8 @@ export default function TeamDashboard({ context, refreshToken = 0 }: { context: 
       'Business Arms',
       'KRI Stage',
       'Project Name',
+      'KCC Contact Person',
+      'Created By',
       'LinkedIn',
       'Instagram',
       'Date Registered',
@@ -945,6 +948,8 @@ export default function TeamDashboard({ context, refreshToken = 0 }: { context: 
         escapeCsv(Array.isArray(client.BusinessArm) ? client.BusinessArm.join('; ') : client.BusinessArm || ''),
         escapeCsv(client.KRIStage),
         escapeCsv(client.ProjectName),
+        escapeCsv(getClientOwnerLabel(client)),
+        escapeCsv(getClientCreatorLabel(client)),
         escapeCsv(client.LinkedInURL || client.LinkedInProfile || ''),
         escapeCsv(client.InstagramHandle || client.InstagramAccount || ''),
         escapeCsv(client.DateRegistered),
