@@ -1206,17 +1206,17 @@ export default function GemsSuperadminPage({ context }: { context: KriContext })
 
                   <Paper elevation={0} sx={{ p: 2.5, borderRadius: 2.5, border: '1px solid #E2E8F0' }}>
                     <Typography sx={{ fontWeight: 800, fontSize: '0.92rem', color: '#0F172A', mb: 1 }}>
-                      Intranet Portal Launch &amp; Embed Endpoints
+                      KCC Connect App Hub — Direct SSO Launch Links
                     </Typography>
                     <Typography sx={{ fontSize: '0.8rem', color: '#64748B', mb: 2 }}>
-                      Use these URLs on the Konstructum Group Intranet navigation tile to automatically sign in authenticated intranet staff:
+                      Configure these URLs on the KCC Connect App Hub tiles so authenticated intranet staff sign straight in with zero passwords:
                     </Typography>
                     <Stack spacing={1.25}>
                       <Box sx={{ p: 1.5, borderRadius: 2, background: '#F1F5F9', fontFamily: 'monospace', fontSize: '0.78rem' }}>
-                        <strong>GEMS Intranet SSO URL:</strong> https://gems.konstructumgroup.com/?intranet_email=&#123;&#123;user.email&#125;&#125;
+                        <strong>GEMS SSO Link:</strong> https://gems.konstructumgroup.com/api/auth/sso?email=&#123;&#123;user.email&#125;&#125;&amp;name=&#123;&#123;user.name&#125;&#125;
                       </Box>
                       <Box sx={{ p: 1.5, borderRadius: 2, background: '#F1F5F9', fontFamily: 'monospace', fontSize: '0.78rem' }}>
-                        <strong>KAIROS Intranet SSO URL:</strong> https://konstructum-kairos-one.vercel.app/?intranet_email=&#123;&#123;user.email&#125;&#125;
+                        <strong>KAIROS SSO Link:</strong> https://konstructum-kairos-one.vercel.app/api/auth/sso?email=&#123;&#123;user.email&#125;&#125;&amp;name=&#123;&#123;user.name&#125;&#125;
                       </Box>
                     </Stack>
                   </Paper>

@@ -74,17 +74,29 @@ export const useAuth = create<KriAuthState>((set, get) => ({
   notice: null,
 
   async bootstrap() {
-    // 1. Check if launched from Group Intranet or cross-app with ?sso_token=... or ?intranet_email=...
+    // 1. Check if launched from KCC Connect Intranet or /api/auth/sso redirect
     if (typeof window !== 'undefined') {
       try {
+        if (window.location.hash && window.location.hash.includes('sso_session=')) {
+          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+          const hashSession = hashParams.get('sso_session') || '';
+          if (hashSession) {
+            setStoredAuthToken(hashSession);
+            hashParams.delete('sso_session');
+            const nextHash = hashParams.toString();
+            const cleanUrl = `${window.location.pathname}${window.location.search}${nextHash ? `#${nextHash}` : ''}`;
+            window.history.replaceState({}, '', cleanUrl);
+          }
+        }
+
         const params = new URLSearchParams(window.location.search);
-        const urlSsoToken = params.get('sso_token') || params.get('ssoToken') || '';
-        const urlSsoEmail = params.get('sso_email') || params.get('intranet_email') || '';
+        const urlSsoToken = params.get('sso_token') || params.get('ssoToken') || params.get('token') || '';
+        const urlSsoEmail =
+          params.get('sso_email') || params.get('intranet_email') || params.get('email') || params.get('upn') || '';
+        const urlSsoName = params.get('name') || params.get('display_name') || params.get('displayName') || '';
+        const urlJobTitle = params.get('job_title') || params.get('jobTitle') || '';
         if (urlSsoToken || urlSsoEmail) {
-          params.delete('sso_token');
-          params.delete('ssoToken');
-          params.delete('sso_email');
-          params.delete('intranet_email');
+          ['sso_token', 'ssoToken', 'token', 'sso_email', 'intranet_email', 'email', 'upn', 'name', 'display_name', 'displayName', 'job_title', 'jobTitle'].forEach((k) => params.delete(k));
           const cleanSearch = params.toString();
           const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
           window.history.replaceState({}, '', cleanUrl);
@@ -100,6 +112,8 @@ export const useAuth = create<KriAuthState>((set, get) => ({
               mode: 'sso',
               ...(urlSsoToken ? { ssoToken: urlSsoToken } : {}),
               ...(urlSsoEmail ? { email: urlSsoEmail } : {}),
+              ...(urlSsoName ? { name: urlSsoName } : {}),
+              ...(urlJobTitle ? { jobTitle: urlJobTitle } : {}),
             },
           });
           if (ssoRes?.user) {

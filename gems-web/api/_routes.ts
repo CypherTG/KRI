@@ -19,6 +19,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 import registerHandler from './_routes/auth/register.js';
 import loginHandler from './_routes/auth/login.js';
+import ssoHandler from './_routes/auth/sso.js';
 import sessionHandler from './_routes/auth/session.js';
 import resendCodeHandler, { signInProbeHandler, verifyHandler } from './_routes/auth/verification.js';
 import profilePhotoHandler from './_routes/profile-photo.js';
@@ -65,6 +66,7 @@ const ROUTES: Route[] = [
   // ── Identity (shared with KAIROS: same users table, same credentials) ──
   { path: '/auth/register', handler: registerHandler, description: 'Create an account' },
   { path: '/auth/login', handler: loginHandler, description: 'Exchange credentials for a session' },
+  { path: '/auth/sso', handler: ssoHandler, description: 'KCC Connect App Hub Single Sign-On redirect & exchange' },
   { path: '/auth/session', handler: sessionHandler, description: 'Resolve or clear the current session' },
   { path: '/auth/resend-code', handler: resendCodeHandler, description: 'Email another verification code' },
   { path: '/auth/sign-in', handler: signInProbeHandler, description: 'Does this address need a code?' },
