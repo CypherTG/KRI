@@ -1,21 +1,42 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button } from '@mui/material';
-import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import { useAuth } from '../../../../services/session';
 import {
+  Alert,
   Avatar,
   Box,
+  Button,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Divider,
+  Fab,
+  IconButton,
   LinearProgress,
   Paper,
+  Snackbar,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
+import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import AddIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
+import { useAuth } from '../../../../services/session';
 import { KriContext } from '../../../../types/kri';
-import { getAutomations, getClients, getCurrentUserPhotoUrl, getCurrentUserProfile, IAutomation, IClient, IKRIUser, removeOwnProfilePhoto, uploadOwnProfilePhoto } from '../../services/graphApi';
+import {
+  getAutomations,
+  getClients,
+  getCurrentUserPhotoUrl,
+  getCurrentUserProfile,
+  getKRIUsers,
+  IAutomation,
+  IClient,
+  IKRIUser,
+  removeOwnProfilePhoto,
+  uploadOwnProfilePhoto,
+} from '../../services/graphApi';
 import { GemsInteractionRecord, getGemsInteractions } from '../../services/gemsApi';
 import { normalizeLookupText } from '../../utils/lookupHelpers';
 import {
@@ -27,6 +48,10 @@ import {
 } from '../../utils/gemsScope';
 import OperationalQueue from '../shared/OperationalQueue';
 import { buildAutomationOperationalItems, OperationalItem } from '../../utils/operations';
+import GemsInteractionLogForm, {
+  gemsReportingMonth,
+  isCurrentCalendarMonth,
+} from '../gems/GemsInteractionLogForm';
 
 type CategorySummary = {
   label: string;
@@ -76,6 +101,7 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<IKRIUser | null>(null);
   const [clients, setClients] = useState<IClient[]>([]);
+  const [users, setUsers] = useState<IKRIUser[]>([]);
   const [interactions, setInteractions] = useState<GemsInteractionRecord[]>([]);
   const [automations, setAutomations] = useState<IAutomation[]>([]);
   const { refresh: refreshSession } = useAuth();
@@ -84,6 +110,8 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const [photoNotice, setPhotoNotice] = useState('');
+  const [logDialogOpen, setLogDialogOpen] = useState(false);
+  const [logToast, setLogToast] = useState('');
 
   const handlePhotoSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -134,9 +162,10 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
     const load = async () => {
       try {
         const currentUserKey = context.pageContext.user.email || context.pageContext.user.loginName || '';
-        const [profileResult, clientsResult, interactionsResult, automationsResult] = await Promise.all([
+        const [profileResult, clientsResult, usersResult, interactionsResult, automationsResult] = await Promise.all([
           getCurrentUserProfile(context, currentUserKey).catch(() => null),
           getClients(context).catch(() => [] as IClient[]),
+          getKRIUsers(context).catch(() => [] as IKRIUser[]),
           getGemsInteractions(context).catch(() => [] as GemsInteractionRecord[]),
           getAutomations(context).catch(() => [] as IAutomation[]),
         ]);
@@ -145,6 +174,7 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
 
         setProfile(profileResult);
         setClients(filterGemsEligibleClients(clientsResult));
+        setUsers(usersResult);
         setAutomations(automationsResult);
         setInteractions(
           interactionsResult
@@ -184,7 +214,13 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
     || 'GEMS User';
   const initials = initialsFromDisplayName(displayName);
 
-  const myPoints = interactions.reduce((sum, interaction) => sum + Number(interaction.Points || 0), 0);
+  const currentMonthLabel = gemsReportingMonth();
+  const monthlyInteractions = useMemo(
+    () => interactions.filter((interaction) => isCurrentCalendarMonth(interaction.LoggedAt)),
+    [interactions],
+  );
+  const myPoints = monthlyInteractions.reduce((sum, interaction) => sum + Number(interaction.Points || 0), 0);
+  const allTimePoints = interactions.reduce((sum, interaction) => sum + Number(interaction.Points || 0), 0);
   const progress = Math.min((myPoints / TARGET_POINTS) * 100, 100);
   const remaining = Math.max(TARGET_POINTS - myPoints, 0);
   const uniqueContactIds = new Set(interactions.map((interaction) => String(interaction.ClientID || '')).filter(Boolean));
@@ -194,12 +230,12 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
   const categorySummary = useMemo<CategorySummary[]>(
     () => CATEGORY_ORDER.map((category) => ({
       label: category,
-      count: interactions.filter((interaction) => interaction.Category === category).length,
-      points: interactions
+      count: monthlyInteractions.filter((interaction) => interaction.Category === category).length,
+      points: monthlyInteractions
         .filter((interaction) => interaction.Category === category)
         .reduce((sum, interaction) => sum + Number(interaction.Points || 0), 0),
     })),
-    [interactions],
+    [monthlyInteractions],
   );
 
   const pendingFollowUps = useMemo(() => {
@@ -248,10 +284,10 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
   );
 
   const cards = [
-    { label: 'Credited points', value: `${myPoints}`, helper: remaining > 0 ? `${remaining} to go` : 'Target reached' },
-    { label: 'Classified interactions', value: `${interactions.length}`, helper: 'Meetings, calls, emails, and notes' },
+    { label: `${currentMonthLabel} points`, value: `${myPoints}`, helper: remaining > 0 ? `${remaining} pts to monthly target (resets 1st)` : 'Monthly target reached' },
+    { label: 'Classified interactions', value: `${monthlyInteractions.length} / ${interactions.length}`, helper: `This month (${currentMonthLabel}) / All-time (${allTimePoints} pts)` },
     { label: 'Unique contacts touched', value: `${uniqueContactIds.size}`, helper: `${uniqueCompanyKeys.size} companies represented` },
-    { label: 'Pearls logged', value: `${categorySummary.find((item) => item.label === 'Pearl')?.count || 0}`, helper: 'Highest-value recommendation pathway' },
+    { label: 'Pearls this month', value: `${categorySummary.find((item) => item.label === 'Pearl')?.count || 0}`, helper: 'Highest-value recommendation pathway' },
   ];
 
   if (loading) {
@@ -348,7 +384,7 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
             }}
           >
             <Typography sx={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#0F7B6C' }}>
-              100-Point Target
+              {currentMonthLabel} · 100-Point Target
             </Typography>
             <Typography sx={{ mt: 0.9, fontSize: '1.8rem', fontWeight: 900, color: '#1A1D23' }}>
               {myPoints} / {TARGET_POINTS}
@@ -370,7 +406,9 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
               }}
             />
             <Typography sx={{ mt: 0.9, fontSize: '0.78rem', color: '#6B7280' }}>
-              {remaining === 0 ? 'You have already crossed the operating target.' : `${remaining} more point${remaining === 1 ? '' : 's'} required.`}
+              {remaining === 0
+                ? 'Monthly target reached! Points reset to 0 on the 1st of next month.'
+                : `${remaining} more point${remaining === 1 ? '' : 's'} required this month (resets to 0 on the 1st).`}
             </Typography>
           </Paper>
         </Stack>
@@ -455,14 +493,27 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
                           {(interaction.CompanyName || touchedClient?.CompanyName || 'No company')} - {interaction.InteractionType}
                         </Typography>
                       </Box>
-                      <Chip
-                        label={`${interaction.Category} - ${interaction.Points}`}
-                        sx={{
-                          fontWeight: 800,
-                          background: 'rgba(255,183,3,0.14)',
-                          color: '#8A6200',
-                        }}
-                      />
+                      <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
+                        {interaction.ProjectName && (
+                          <Chip
+                            label={`Project: ${interaction.ProjectName}`}
+                            size="small"
+                            sx={{
+                              fontWeight: 700,
+                              background: '#EFF6FF',
+                              color: '#1D4ED8',
+                            }}
+                          />
+                        )}
+                        <Chip
+                          label={`${interaction.Category} - ${interaction.Points}`}
+                          sx={{
+                            fontWeight: 800,
+                            background: 'rgba(255,183,3,0.14)',
+                            color: '#8A6200',
+                          }}
+                        />
+                      </Stack>
                     </Stack>
                     <Divider sx={{ my: 1.2 }} />
                     <Typography sx={{ fontSize: '0.82rem', lineHeight: 1.65, color: '#46515E' }}>
@@ -478,6 +529,96 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
           )}
         </Paper>
       </Box>
+
+      {/* Stylish Floating Quick Action Button to Log a New Interaction */}
+      <Tooltip title="Quickly log & classify a stakeholder interaction" placement="left">
+        <Fab
+          variant="extended"
+          onClick={() => setLogDialogOpen(true)}
+          aria-label="Log new interaction"
+          sx={{
+            position: 'fixed',
+            bottom: { xs: 20, md: 28 },
+            right: { xs: 20, md: 28 },
+            zIndex: 1200,
+            px: 2.75,
+            height: 52,
+            borderRadius: 999,
+            textTransform: 'none',
+            fontWeight: 800,
+            fontSize: '0.9rem',
+            letterSpacing: '0.01em',
+            color: '#FFFFFF',
+            background: 'linear-gradient(135deg, #0F7B6C 0%, #0D9488 55%, #14B8A6 100%)',
+            boxShadow: '0 14px 32px rgba(15, 123, 108, 0.35), 0 4px 12px rgba(15, 23, 42, 0.12)',
+            transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+            '&:hover': {
+              transform: 'translateY(-2px)',
+              boxShadow: '0 18px 36px rgba(15, 123, 108, 0.44), 0 6px 16px rgba(15, 23, 42, 0.16)',
+              background: 'linear-gradient(135deg, #0C695C 0%, #0F766E 55%, #0D9488 100%)',
+            },
+          }}
+        >
+          <AddIcon sx={{ mr: 1, fontSize: 22 }} />
+          Log New Interaction
+        </Fab>
+      </Tooltip>
+
+      <Dialog
+        open={logDialogOpen}
+        onClose={() => setLogDialogOpen(false)}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 3 } }}
+      >
+        <DialogTitle
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontWeight: 900,
+            borderBottom: '1px solid #EEF2F7',
+            pb: 1.5,
+          }}
+        >
+          <Box>
+            <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', color: '#0F172A' }}>
+              Log &amp; Classify Stakeholder Interaction
+            </Typography>
+            <Typography sx={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 500 }}>
+              Submitted directly to {currentMonthLabel} scoring toward your 100-point monthly target.
+            </Typography>
+          </Box>
+          <IconButton size="small" onClick={() => setLogDialogOpen(false)}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent sx={{ pt: 2.5 }}>
+          <GemsInteractionLogForm
+            context={context}
+            scopedClients={clients}
+            users={users}
+            interactions={interactions}
+            hideTitle
+            onSaved={(saved) => {
+              setInteractions((current) => [saved, ...current]);
+              setLogDialogOpen(false);
+              setLogToast(`Interaction logged for ${saved.ClientName || 'stakeholder'} (${saved.Category}).`);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Snackbar
+        open={Boolean(logToast)}
+        autoHideDuration={5000}
+        onClose={() => setLogToast('')}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert onClose={() => setLogToast('')} severity="success" sx={{ borderRadius: 2, fontWeight: 600 }}>
+          {logToast}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

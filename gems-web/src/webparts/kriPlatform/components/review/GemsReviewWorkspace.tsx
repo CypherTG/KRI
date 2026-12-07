@@ -64,6 +64,7 @@ export default function GemsReviewWorkspace({ context }: Props) {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [selectedEmployee, setSelectedEmployee] = useState<string>('all');
   const [reclassifyMap, setReclassifyMap] = useState<Record<string, string>>({});
+  const [projectMap, setProjectMap] = useState<Record<string, string>>({});
   const [adminCommentMap, setAdminCommentMap] = useState<Record<string, string>>({});
   const [snackbar, setSnackbar] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
 
@@ -130,6 +131,14 @@ export default function GemsReviewWorkspace({ context }: Props) {
   }, [employeeGroups, selectedEmployee]);
 
   const handleAccept = async (interaction: GemsInteractionRecord) => {
+    const projectValue = (projectMap[interaction.ID] ?? interaction.ProjectName ?? '').trim();
+    if ((interaction.Category === 'Pearl' || interaction.Category === 'Crown Jewel') && !projectValue) {
+      setSnackbar({
+        message: `Attach the Project before accepting a ${interaction.Category} interaction.`,
+        severity: 'error',
+      });
+      return;
+    }
     setActionLoading(`accept-${interaction.ID}`);
     const employeeName = interaction.TargetUser || interaction.LoggedBy || 'Employee';
     const fallbackEmail = resolveEmployeeEmail(employeeName);
@@ -138,6 +147,7 @@ export default function GemsReviewWorkspace({ context }: Props) {
         finalClassification: interaction.Category,
         category: interaction.Category,
         reviewStatus: 'Validated',
+        ...(projectValue ? { projectName: projectValue } : {}),
       });
       const pts = GEMS_CATEGORY_POINTS[interaction.Category] || interaction.Points || 1;
       const notifiedAt = updated.recipientEmail || fallbackEmail;
@@ -161,6 +171,14 @@ export default function GemsReviewWorkspace({ context }: Props) {
       setSnackbar({ message: 'Select a different classification to reclassify.', severity: 'error' });
       return;
     }
+    const projectValue = (projectMap[interaction.ID] ?? interaction.ProjectName ?? '').trim();
+    if ((newCategory === 'Pearl' || newCategory === 'Crown Jewel') && !projectValue) {
+      setSnackbar({
+        message: `Enter the attached Project before reclassifying to ${newCategory}.`,
+        severity: 'error',
+      });
+      return;
+    }
     const employeeName = interaction.TargetUser || interaction.LoggedBy || 'Employee';
     const employeeEmail = resolveEmployeeEmail(employeeName);
     setActionLoading(`reject-${interaction.ID}`);
@@ -169,6 +187,7 @@ export default function GemsReviewWorkspace({ context }: Props) {
         finalClassification: newCategory,
         reviewStatus: 'Rejected',
         category: newCategory,
+        ...(projectValue ? { projectName: projectValue } : {}),
         adminComment: adminComment.trim() || undefined,
       });
 
@@ -263,6 +282,15 @@ export default function GemsReviewWorkspace({ context }: Props) {
                   const reclassifyTo = reclassifyMap[interaction.ID] || currentCategory;
                   const setReclassifyTo = (val: string) =>
                     setReclassifyMap((prev) => ({ ...prev, [interaction.ID]: val }));
+                  const projectValue = projectMap[interaction.ID] ?? interaction.ProjectName ?? '';
+                  const setProjectValue = (val: string) =>
+                    setProjectMap((prev) => ({ ...prev, [interaction.ID]: val }));
+                  const needsProjectInput =
+                    reclassifyTo === 'Pearl' ||
+                    reclassifyTo === 'Crown Jewel' ||
+                    currentCategory === 'Pearl' ||
+                    currentCategory === 'Crown Jewel' ||
+                    Boolean(interaction.ProjectName);
                   const adminComment = adminCommentMap[interaction.ID] || '';
                   const setAdminComment = (val: string) =>
                     setAdminCommentMap((prev) => ({ ...prev, [interaction.ID]: val }));
@@ -280,11 +308,20 @@ export default function GemsReviewWorkspace({ context }: Props) {
                             {interaction.CompanyName || 'No company'} · {interaction.BusinessArm || 'No entity'} · {interaction.Agency || 'No agency'} · {interaction.InteractionType}
                           </Typography>
                         </Box>
-                        <Chip
-                          label={`Current: ${currentCategory} (${GEMS_CATEGORY_POINTS[currentCategory] || 0}pts)`}
-                          size="small"
-                          sx={{ fontWeight: 700, background: '#FFF8E1', color: '#8A6200' }}
-                        />
+                        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
+                          {interaction.ProjectName && (
+                            <Chip
+                              label={`Project: ${interaction.ProjectName}`}
+                              size="small"
+                              sx={{ fontWeight: 700, background: '#EFF6FF', color: '#1D4ED8' }}
+                            />
+                          )}
+                          <Chip
+                            label={`Current: ${currentCategory} (${GEMS_CATEGORY_POINTS[currentCategory] || 0}pts)`}
+                            size="small"
+                            sx={{ fontWeight: 700, background: '#FFF8E1', color: '#8A6200' }}
+                          />
+                        </Stack>
                       </Box>
 
                       <Typography sx={{ fontSize: '0.84rem', color: '#4A5568', mb: 1.5, whiteSpace: 'pre-wrap' }}>
@@ -342,6 +379,19 @@ export default function GemsReviewWorkspace({ context }: Props) {
                             {isRejectLoading ? 'Saving...' : 'Reject & Reclassify'}
                           </Button>
                         </Box>
+
+                        {needsProjectInput && (
+                          <TextField
+                            size="small"
+                            fullWidth
+                            required={reclassifyTo === 'Pearl' || reclassifyTo === 'Crown Jewel'}
+                            label="Attached Project (mandatory for Pearl / Crown Jewel)"
+                            placeholder="Project name attached to this interaction..."
+                            value={projectValue}
+                            onChange={(e) => setProjectValue(e.target.value)}
+                            sx={{ background: '#FFFFFF' }}
+                          />
+                        )}
 
                         {reclassifyTo !== currentCategory && (
                           <TextField

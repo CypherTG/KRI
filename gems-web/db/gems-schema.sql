@@ -61,6 +61,9 @@ CREATE INDEX IF NOT EXISTS gems_interactions_logged_idx  ON gems_interactions (l
 CREATE INDEX IF NOT EXISTS gems_interactions_review_idx  ON gems_interactions (review_status);
 CREATE INDEX IF NOT EXISTS gems_interactions_month_idx   ON gems_interactions (reporting_month);
 
+ALTER TABLE gems_interactions ADD COLUMN IF NOT EXISTS project_name TEXT;
+ALTER TABLE gems_interactions ADD COLUMN IF NOT EXISTS admin_comment TEXT;
+
 -- ---------------------------------------------------------------------------
 --  gems_compliance — permits, licences, obligations and regulatory filings.
 -- ---------------------------------------------------------------------------

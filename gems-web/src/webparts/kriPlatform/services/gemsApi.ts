@@ -81,6 +81,7 @@ export interface GemsInteractionRecord {
   CompanyName: string;
   Agency: string;
   BusinessArm: string;
+  ProjectName?: string;
   InteractionType: string;
   Category: string;
   FinalClassification: string;
@@ -193,6 +194,7 @@ export interface GemsInteractionInput {
   companyName?: string;
   agency?: string;
   businessArm?: string;
+  projectName?: string;
   interactionType?: string;
   category?: string;
   finalClassification?: string;
@@ -358,6 +360,7 @@ export async function updateGemsInteractionClassification(
     finalClassification?: string;
     reviewStatus?: string;
     justification?: string;
+    projectName?: string;
     adminComment?: string;
     influencePercent?: number;
   },

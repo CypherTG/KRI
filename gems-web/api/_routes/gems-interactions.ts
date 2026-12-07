@@ -231,6 +231,10 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     if (!CATEGORY_POINTS[category]) {
       throw new HttpError(400, 'Category must be Crown Jewel, Pearl, Coral, or Ruby.');
     }
+    const projectName = optionalString(body.projectName ?? body.ProjectName ?? body.project, 300);
+    if ((category === 'Pearl' || category === 'Crown Jewel') && !projectName) {
+      throw new HttpError(400, 'Project is mandatory for Pearl and Crown Jewel interactions.');
+    }
     const interactionType = String(body.interactionType ?? body.InteractionType ?? 'Physical Meeting');
     if (!['Physical Meeting', 'Virtual Meeting', 'Email', 'Meeting', 'Call', 'Note'].includes(interactionType)) {
       throw new HttpError(400, 'Interaction type must be Physical Meeting, Virtual Meeting, or Email.');
@@ -255,19 +259,19 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
 
     const row = await rawOne<any>(
       `INSERT INTO gems_interactions (
-         client_id, client_name, company_key, company_name, agency, business_arm,
+         client_id, client_name, company_key, company_name, agency, business_arm, project_name,
          interaction_type, category, final_classification, influence_percent, points,
          notes, justification, review_status, week_start, reporting_month,
          logged_by, logged_by_id, logged_at, target_user, target_user_id,
          kri_classification, executive_involvement_requested,
          executive_monthly_points_at_log, follow_up_required, follow_up_date, scheduled_date
        ) VALUES (
-         $1,$2,$3,$4,$5,$6,
-         $7,$8,$9,$10,$11,
-         $12,$13,$14,$15,$16,
-         $17,$18,CURRENT_TIMESTAMP,$19,$20,
-         $21,$22,
-         $23,$24,$25,$26
+         $1,$2,$3,$4,$5,$6,$7,
+         $8,$9,$10,$11,$12,
+         $13,$14,$15,$16,$17,
+         $18,$19,CURRENT_TIMESTAMP,$20,$21,
+         $22,$23,
+         $24,$25,$26,$27
        ) RETURNING *`,
       [
         client.id,
@@ -276,6 +280,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
         companyName,
         agency,
         optionalString(body.businessArm ?? body.BusinessArm, 100),
+        projectName,
         interactionType,
         category,
         optionalString(body.finalClassification ?? body.FinalClassification, 100),
@@ -298,6 +303,15 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
         toDateOnly(body.scheduledDate ?? body.ScheduledDate),
       ],
     );
+
+    if (projectName) {
+      await raw(
+        `INSERT INTO projects (project_key, project_name, status)
+         VALUES ($1, $2, 'Active')
+         ON CONFLICT (project_key) DO NOTHING`,
+        [projectName.toLowerCase(), projectName],
+      ).catch(() => {});
+    }
 
     await raw(
       `INSERT INTO gems_audit_log (entity_type, entity_id, action, field_name, new_value, user_name, user_email, source, details)
@@ -327,6 +341,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
             { label: 'Stakeholder', value: String(row.client_name || 'Stakeholder') },
             { label: 'Company / Agency', value: `${agency}${companyName && companyName !== agency ? ` · ${companyName}` : ''}` },
             { label: 'Suggested Category', value: `${category} (${CATEGORY_POINTS[category] || 1} pts)` },
+            ...(projectName ? [{ label: 'Attached Project', value: projectName }] : []),
             { label: 'Business Entity', value: String(row.business_arm || 'KCC') },
             { label: 'Logged By', value: user.displayName },
           ],
@@ -466,6 +481,18 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     assignments.push(`review_status = ${bind(status)}`);
   }
   if ('justification' in body) assignments.push(`justification = ${bind(optionalString(body.justification, 20000))}`);
+  if ('projectName' in body || 'ProjectName' in body || 'project' in body) {
+    const nextProject = optionalString(body.projectName ?? body.ProjectName ?? body.project, 300);
+    assignments.push(`project_name = ${bind(nextProject)}`);
+    if (nextProject) {
+      await raw(
+        `INSERT INTO projects (project_key, project_name, status)
+         VALUES ($1, $2, 'Active')
+         ON CONFLICT (project_key) DO NOTHING`,
+        [nextProject.toLowerCase(), nextProject],
+      ).catch(() => {});
+    }
+  }
   if ('adminComment' in body || 'admin_comment' in body || 'comment' in body) {
     assignments.push(`admin_comment = ${bind(optionalString(body.adminComment ?? body.admin_comment ?? body.comment, 10000))}`);
   }

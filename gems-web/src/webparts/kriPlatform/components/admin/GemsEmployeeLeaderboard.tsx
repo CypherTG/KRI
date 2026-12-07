@@ -114,7 +114,7 @@ function isCurrentMonth(dateStr: string): boolean {
 export default function GemsEmployeeLeaderboard({ users, interactions, onJumpToReview }: Props) {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [period, setPeriod] = useState<'all' | 'month'>('all');
+  const [period, setPeriod] = useState<'all' | 'month'>('month');
   const [entityFilter, setEntityFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
@@ -314,7 +314,7 @@ export default function GemsEmployeeLeaderboard({ users, interactions, onJumpToR
     lines.push('');
     lines.push('DETAILED SUBMISSIONS PER EMPLOYEE');
     lines.push(
-      'Employee,Stakeholder,Company/Organisation,Agency,Entity,Type,Classification,GEMS Points,Review Status,Follow-Up Date,Logged At,Notes/Justification',
+      'Employee,Stakeholder,Company/Organisation,Agency,Entity,Project,Type,Classification,GEMS Points,Review Status,Follow-Up Date,Logged At,Notes/Justification',
     );
     ladderRows.forEach((r) => {
       r.submissions.forEach((s) => {
@@ -327,6 +327,7 @@ export default function GemsEmployeeLeaderboard({ users, interactions, onJumpToR
             `"${(s.CompanyName || '').replace(/"/g, '""')}"`,
             `"${(s.Agency || '').replace(/"/g, '""')}"`,
             `"${(s.BusinessArm || '').replace(/"/g, '""')}"`,
+            `"${(s.ProjectName || '').replace(/"/g, '""')}"`,
             s.InteractionType,
             cat,
             pts,
@@ -842,6 +843,11 @@ export default function GemsEmployeeLeaderboard({ users, interactions, onJumpToR
                                                 border: `1px solid ${catStyle.border}`,
                                               }}
                                             />
+                                            {sub.ProjectName && (
+                                              <Typography sx={{ fontSize: '0.7rem', color: '#1D4ED8', fontWeight: 700, mt: 0.4 }}>
+                                                Project: {sub.ProjectName}
+                                              </Typography>
+                                            )}
                                           </TableCell>
 
                                           <TableCell>

@@ -311,6 +311,20 @@ export default function GemsDashboard({ context }: Props) {
       </Box>
 
       <Box sx={{ mb: 3.5 }}>
+        <GemsInteractionWorkspace
+          context={context}
+          availableClients={clients}
+          initialUsers={users}
+          initialInteractions={interactions}
+          initialActions={actions}
+          initialAutomations={automations}
+          title="GEMS Engagement Workspace"
+          description="Global Engagement Measurement System for stakeholder mapping, regulatory engagement, executive reporting, and monthly scoring."
+          showLeaderboard
+        />
+      </Box>
+
+      <Box sx={{ mb: 3.5 }}>
         <GemsOkrSection interactions={interactions} />
       </Box>
 
@@ -364,18 +378,6 @@ export default function GemsDashboard({ context }: Props) {
           onUpdated={loadDashboard}
         />
       </Box>
-
-      <GemsInteractionWorkspace
-        context={context}
-        availableClients={clients}
-        initialUsers={users}
-        initialInteractions={interactions}
-        initialActions={actions}
-        initialAutomations={automations}
-        title="GEMS Engagement Workspace"
-        description="Global Engagement Measurement System for stakeholder mapping, regulatory engagement, executive reporting, and monthly scoring."
-        showLeaderboard
-      />
     </Box>
   );
 }

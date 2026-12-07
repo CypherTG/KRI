@@ -148,12 +148,13 @@ export default function GemsReportDialog({ context, open, onClose }: Props) {
       const additionalCsvFiles: Array<{ filename: string; content: string }> = [];
 
       if (modulesList.includes('interactions')) {
-        const headers = ['Client Name', 'Company', 'Agency', 'Entity', 'Type', 'Category', 'Points', 'Status', 'Target User', 'Follow Up Date'];
+        const headers = ['Client Name', 'Company', 'Agency', 'Entity', 'Project', 'Type', 'Category', 'Points', 'Status', 'Target User', 'Follow Up Date'];
         const rows = filteredInteractions.map((i) => [
           i.ClientName || i.Title || '',
           i.CompanyName || '',
           i.Agency || '',
           i.BusinessArm || '',
+          i.ProjectName || '',
           i.InteractionType || '',
           i.FinalClassification || i.Category || '',
           String(i.Points || 0),
