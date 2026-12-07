@@ -598,22 +598,26 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
           dividers
           sx={{
             px: { xs: 2.5, sm: 3.5 },
-            py: { xs: 2.5, sm: 3 },
-            pt: { xs: '22px !important', sm: '26px !important' },
+            pb: { xs: 3, sm: 3.5 },
+            '&.MuiDialogContent-root': {
+              pt: { xs: 3, sm: 3.5 },
+            },
           }}
         >
-          <GemsInteractionLogForm
-            context={context}
-            scopedClients={clients}
-            users={users}
-            interactions={interactions}
-            hideTitle
-            onSaved={(saved) => {
-              setInteractions((current) => [saved, ...current]);
-              setLogDialogOpen(false);
-              setLogToast(`Interaction logged for ${saved.ClientName || 'stakeholder'} (${saved.Category}).`);
-            }}
-          />
+          <Box sx={{ pt: 1 }}>
+            <GemsInteractionLogForm
+              context={context}
+              scopedClients={clients}
+              users={users}
+              interactions={interactions}
+              hideTitle
+              onSaved={(saved) => {
+                setInteractions((current) => [saved, ...current]);
+                setLogDialogOpen(false);
+                setLogToast(`Interaction logged for ${saved.ClientName || 'stakeholder'} (${saved.Category}).`);
+              }}
+            />
+          </Box>
         </DialogContent>
       </Dialog>
 
