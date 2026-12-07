@@ -569,7 +569,7 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
         onClose={() => setLogDialogOpen(false)}
         maxWidth="md"
         fullWidth
-        PaperProps={{ sx: { borderRadius: 3 } }}
+        PaperProps={{ sx: { borderRadius: 3.5, overflow: 'hidden' } }}
       >
         <DialogTitle
           sx={{
@@ -577,15 +577,16 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
             alignItems: 'center',
             justifyContent: 'space-between',
             fontWeight: 900,
-            borderBottom: '1px solid #EEF2F7',
-            pb: 1.5,
+            px: { xs: 2.5, sm: 3.5 },
+            py: 2.25,
+            background: '#FAFBFC',
           }}
         >
-          <Box>
-            <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', color: '#0F172A' }}>
+          <Box sx={{ pr: 2 }}>
+            <Typography sx={{ fontWeight: 900, fontSize: '1.12rem', color: '#0F172A' }}>
               Log &amp; Classify Stakeholder Interaction
             </Typography>
-            <Typography sx={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 500 }}>
+            <Typography sx={{ fontSize: '0.8rem', color: '#64748B', fontWeight: 500, mt: 0.35 }}>
               Submitted directly to {currentMonthLabel} scoring toward your 100-point monthly target.
             </Typography>
           </Box>
@@ -593,7 +594,14 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
             <CloseIcon fontSize="small" />
           </IconButton>
         </DialogTitle>
-        <DialogContent sx={{ pt: 2.5 }}>
+        <DialogContent
+          dividers
+          sx={{
+            px: { xs: 2.5, sm: 3.5 },
+            py: { xs: 2.5, sm: 3 },
+            pt: { xs: '22px !important', sm: '26px !important' },
+          }}
+        >
           <GemsInteractionLogForm
             context={context}
             scopedClients={clients}

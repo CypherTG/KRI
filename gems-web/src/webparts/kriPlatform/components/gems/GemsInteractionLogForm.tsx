@@ -415,11 +415,11 @@ export default function GemsInteractionLogForm({
   return (
     <Box>
       {!hideTitle && (
-        <Typography sx={{ fontWeight: 800, fontSize: '1rem', mb: 2 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: '1.02rem', mb: 2.5 }}>
           Log &amp; Classify Stakeholder Interaction
         </Typography>
       )}
-      <Stack spacing={2}>
+      <Stack spacing={2.5} sx={{ pt: 0.25 }}>
         {scopedClients.length === 0 && !fixedClient && (
           <Alert
             severity="warning"
@@ -636,7 +636,7 @@ export default function GemsInteractionLogForm({
           helperText="Automatically recorded from your signed-in account."
         />
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2.25 }}>
           <FormControl fullWidth size="small">
             <InputLabel id="gems-workspace-arm-label">Entity</InputLabel>
             <Select
@@ -674,7 +674,7 @@ export default function GemsInteractionLogForm({
           />
         </Box>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2.25 }}>
           <FormControl fullWidth size="small">
             <InputLabel id="gems-workspace-type-label">Interaction type</InputLabel>
             <Select
@@ -717,7 +717,7 @@ export default function GemsInteractionLogForm({
         {/* Project Attachment — mandatory for Pearl and Crown Jewel */}
         <Box
           sx={{
-            p: projectRequired ? 1.75 : 0,
+            p: projectRequired ? 2 : 0.25,
             borderRadius: 2.5,
             background: projectRequired ? (missingRequiredProject ? '#FFFBEB' : '#F0FDF9') : 'transparent',
             border: projectRequired
@@ -847,7 +847,18 @@ export default function GemsInteractionLogForm({
           />
         )}
 
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 2,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            pt: 2,
+            mt: 0.5,
+            borderTop: '1px solid #EEF2F7',
+          }}
+        >
           <Box>
             <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
               Score applied
