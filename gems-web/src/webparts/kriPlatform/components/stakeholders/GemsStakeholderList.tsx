@@ -27,6 +27,9 @@ import TableRowsIcon from '@mui/icons-material/TableRows';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import BusinessIcon from '@mui/icons-material/Business';
 import EventIcon from '@mui/icons-material/Event';
+import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import { openKairosAddContact } from '../gems/GemsInteractionLogForm';
 import { useNavigate } from 'react-router-dom';
 import { downloadCsv, escapeCsv } from '../../utils/exportCsv';
 import { KriContext } from '../../../../types/kri';
@@ -247,7 +250,23 @@ export default function GemsStakeholderList({ context }: Props) {
               : `${gemsClients.length} synced stakeholders across ${companyOptions.length} agencies & organisations`}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} flexWrap="wrap">
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={<PersonAddAlt1Icon />}
+            endIcon={<OpenInNewIcon sx={{ fontSize: '14px !important' }} />}
+            onClick={() => openKairosAddContact(context)}
+            sx={{
+              fontWeight: 700,
+              borderRadius: 2,
+              textTransform: 'none',
+              background: '#4F46E5',
+              '&:hover': { background: '#4338CA' },
+            }}
+          >
+            Add Contact in KAIROS
+          </Button>
           <Button size="small" variant="outlined" startIcon={<EventIcon />} onClick={() => setScheduleOpen(true)} sx={{ fontWeight: 700, borderRadius: 2 }}>
             Schedule Meeting
           </Button>
@@ -357,8 +376,25 @@ export default function GemsStakeholderList({ context }: Props) {
               <TableSkeleton />
             )
           ) : sorted.length === 0 ? (
-            <Box sx={{ p: 4 }}>
+            <Box sx={{ p: 4, textAlign: 'center' }}>
               <EmptyState type={search || companyFilter !== 'all' ? 'search' : 'clients'} />
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<PersonAddAlt1Icon />}
+                endIcon={<OpenInNewIcon sx={{ fontSize: '14px !important' }} />}
+                onClick={() => openKairosAddContact(context)}
+                sx={{
+                  mt: 2,
+                  fontWeight: 700,
+                  borderRadius: 2,
+                  textTransform: 'none',
+                  background: '#4F46E5',
+                  '&:hover': { background: '#4338CA' },
+                }}
+              >
+                Add Missing Contact in KAIROS
+              </Button>
             </Box>
           ) : view === 'grid' ? (
             <Box sx={{ p: 2.5 }}>

@@ -611,6 +611,10 @@ export default function GemsUserProfile({ context }: { context: KriContext }) {
               users={users}
               interactions={interactions}
               hideTitle
+              onRefresh={async () => {
+                const updated = await getClients(context).catch(() => [] as IClient[]);
+                setClients(filterGemsEligibleClients(updated));
+              }}
               onSaved={(saved) => {
                 setInteractions((current) => [saved, ...current]);
                 setLogDialogOpen(false);

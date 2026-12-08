@@ -19,6 +19,9 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import FolderSpecialOutlinedIcon from '@mui/icons-material/FolderSpecialOutlined';
+import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import { KriContext } from '../../../../types/kri';
 import { IClient, IKRIUser } from '../../services/graphApi';
 import {
@@ -151,7 +154,7 @@ function currentUserMatches(context: KriContext, user: IKRIUser): boolean {
   return tokens.some((token) => haystack.includes(token));
 }
 
-function openKairosAddContact(): void {
+export function openKairosAddContact(context?: KriContext): void {
   const envUrl = (import.meta as any).env?.VITE_KAIROS_URL;
   const isLocal =
     typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
@@ -160,7 +163,11 @@ function openKairosAddContact(): void {
     : isLocal
       ? `${window.location.protocol}//${window.location.hostname}:4321`
       : 'https://konstructum-kairos-one.vercel.app';
-  window.open(`${kairosUrl}/add-contact`, '_blank', 'noopener,noreferrer');
+  const email = String(context?.pageContext?.user?.email || context?.session?.email || '').trim();
+  const target = email
+    ? `${kairosUrl}/add-contact?intranet_email=${encodeURIComponent(email)}`
+    : `${kairosUrl}/add-contact`;
+  window.open(target, '_blank', 'noopener,noreferrer');
 }
 
 interface GemsInteractionLogFormProps {
@@ -431,7 +438,7 @@ export default function GemsInteractionLogForm({
                   size="small"
                   variant="outlined"
                   sx={{ fontWeight: 700, borderRadius: 2, whiteSpace: 'nowrap' }}
-                  onClick={openKairosAddContact}
+                  onClick={() => openKairosAddContact(context)}
                 >
                   Open KAIROS
                 </Button>
@@ -454,7 +461,8 @@ export default function GemsInteractionLogForm({
         )}
 
         {!fixedClient && scopedClients.length > 0 && (
-          <Autocomplete<ContactOptionItem>
+          <Box>
+            <Autocomplete<ContactOptionItem>
             size="small"
             fullWidth
             options={contactOptions}
@@ -496,7 +504,7 @@ export default function GemsInteractionLogForm({
                     variant="outlined"
                     onMouseDown={(e) => {
                       e.preventDefault();
-                      openKairosAddContact();
+                      openKairosAddContact(context);
                     }}
                     sx={{ fontSize: '0.75rem', fontWeight: 700, borderRadius: 1.5 }}
                   >
@@ -611,6 +619,58 @@ export default function GemsInteractionLogForm({
               />
             )}
           />
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            flexWrap="wrap"
+            gap={1}
+            sx={{ mt: 1, px: 0.5 }}
+          >
+            <Typography sx={{ fontSize: '0.75rem', color: '#64748B' }}>
+              Contact not on GEMS yet?
+            </Typography>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<PersonAddAlt1Icon sx={{ fontSize: '15px !important' }} />}
+                endIcon={<OpenInNewIcon sx={{ fontSize: '13px !important' }} />}
+                onClick={() => openKairosAddContact(context)}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 700,
+                  fontSize: '0.75rem',
+                  borderRadius: 1.75,
+                  py: 0.35,
+                  borderColor: '#C7D2FE',
+                  color: '#4338CA',
+                  background: '#EEF2FF',
+                  '&:hover': { borderColor: '#818CF8', background: '#E0E7FF' },
+                }}
+              >
+                Add Contact in KAIROS
+              </Button>
+              {onRefresh && (
+                <Button
+                  size="small"
+                  variant="text"
+                  startIcon={<RefreshIcon sx={{ fontSize: '15px !important' }} />}
+                  onClick={() => void onRefresh()}
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 700,
+                    fontSize: '0.75rem',
+                    borderRadius: 1.75,
+                    color: '#0F766E',
+                  }}
+                >
+                  Refresh
+                </Button>
+              )}
+            </Stack>
+          </Stack>
+          </Box>
         )}
 
         {fixedClient && (
