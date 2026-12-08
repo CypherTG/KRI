@@ -342,8 +342,8 @@ export default function GemsInteractionWorkspace({
 
     const autoItems = effectiveIsAdmin
       ? buildAutomationOperationalItems(automations, scopedClients)
-          .filter((item) => !item.clientId || scopedClients.some((sc) => String(sc.ID) === item.clientId))
-          .filter((item) => item.priority === 'high' || item.priority === 'medium')
+        .filter((item) => !item.clientId || scopedClients.some((sc) => String(sc.ID) === item.clientId))
+        .filter((item) => item.priority === 'high' || item.priority === 'medium')
       : [];
 
     return [...interactionItems, ...autoItems]
