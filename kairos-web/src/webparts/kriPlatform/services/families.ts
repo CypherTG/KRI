@@ -60,7 +60,7 @@ const TEXT_PATTERNS: Array<[RegExp, Family]> = [
   [/ngneered/, 'NGneered Projects'],
   [/interkonstruct/, 'Interkonstruct'],
   [/pmt\s*-?\s*7|integrated/, 'PMT7 Integrated'],
-  [/konstructum/, 'Konstructum'],
+  [/konstructum|\bkcc\b/, 'Konstructum'],
 ];
 
 export function familyFromEmail(email: string | null | undefined): Family | null {

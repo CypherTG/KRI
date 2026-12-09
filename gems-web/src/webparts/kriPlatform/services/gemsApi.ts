@@ -73,6 +73,7 @@ export const GEMS_CATEGORY_POINTS: Record<string, number> = {
 };
 
 export interface GemsInteractionRecord {
+  CanReview?: boolean;
   ID: string;
   Title: string;
   ClientID: string;

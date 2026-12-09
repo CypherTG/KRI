@@ -1,4 +1,5 @@
 import { superAdminEmails, isPinnedSuperAdmin, type SessionUser } from './auth.js';
+import { raw } from './db.js';
 
 export interface EntityJurisdictionRule {
   entity: 'INTERKONSTRUCT' | 'PMT7' | 'KCC' | 'NGNEERED PROJECTS';
@@ -59,13 +60,27 @@ export function resolveJurisdictionRule(
     if (byDomain) return byDomain;
   }
 
-  const arm = norm(businessArm).toUpperCase();
+  const arm = normalizeReviewEntity(businessArm);
   if (arm) {
     const byArm = ENTITY_JURISDICTIONS.find((r) => r.entity === arm);
     if (byArm) return byArm;
   }
 
-  return null;
+  return domain === 'konstructum.com'
+    ? ENTITY_JURISDICTIONS.find((rule) => rule.entity === 'KCC') ?? null
+    : null;
+}
+
+export function normalizeReviewEntity(value: unknown): EntityJurisdictionRule['entity'] | undefined {
+  const arm = norm(value) === 'konstructum' ? 'KCC' : norm(value).toUpperCase();
+  return ENTITY_JURISDICTIONS.find((rule) => rule.entity === arm)?.entity;
+}
+
+export async function loadReviewerAssignments() {
+  const rows = await raw<{ email: string; gems_review_entity: string; is_admin: boolean; is_active: boolean }>(
+    'SELECT email, gems_review_entity, is_admin, is_active FROM users WHERE gems_review_entity IS NOT NULL',
+  );
+  return new Map(rows.map((row) => [norm(row.email), row]));
 }
 
 /**
@@ -73,24 +88,32 @@ export function resolveJurisdictionRule(
  * a submission from `submitterEmail` / `businessArm`.
  */
 export function resolveJurisdictionAdminEmails(
+  assignments: Awaited<ReturnType<typeof loadReviewerAssignments>>,
   submitterEmail?: unknown,
   businessArm?: unknown,
 ): string[] {
   const rule = resolveJurisdictionRule(submitterEmail, businessArm);
-  const entityAdmins = rule && rule.admins.length > 0
-    ? rule.admins
-    : INTERIM_FALLBACK_ADMIN_EMAILS;
+  const entityAdmins = (rule?.admins ?? []).filter((email) => !assignments.has(email));
+  for (const [email, assignment] of assignments) {
+    if (rule && assignment.is_admin && assignment.is_active && assignment.gems_review_entity === rule.entity) {
+      entityAdmins.push(email);
+    }
+  }
+  const recipients = entityAdmins.length
+    ? entityAdmins
+    : INTERIM_FALLBACK_ADMIN_EMAILS.filter((email) => !assignments.has(email));
 
   return Array.from(
     new Set<string>([
       ...superAdminEmails(),
-      ...entityAdmins.map(norm),
+      ...recipients,
     ]),
   ).filter((e) => e.includes('@'));
 }
 
 export function canAdminManageSubmission(
   user: Pick<SessionUser, 'email' | 'isAdmin' | 'isSuperAdmin'>,
+  assignments: Awaited<ReturnType<typeof loadReviewerAssignments>>,
   submitterEmail?: unknown,
   businessArm?: unknown,
 ): boolean {
@@ -98,5 +121,5 @@ export function canAdminManageSubmission(
   if (!user.isAdmin) return false;
   const email = norm(user.email);
   if (!email) return false;
-  return resolveJurisdictionAdminEmails(submitterEmail, businessArm).includes(email);
+  return resolveJurisdictionAdminEmails(assignments, submitterEmail, businessArm).includes(email);
 }

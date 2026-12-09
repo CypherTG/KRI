@@ -57,6 +57,7 @@ import { KriContext, apiRequest } from '../../../../types/kri';
 import { isActualGemsSuperAdmin } from '../../utils/gemsRbac';
 
 interface SuperadminUser {
+  gems_review_entity: string | null;
   id: string;
   email: string;
   display_name: string;
@@ -85,6 +86,7 @@ interface IntranetSettings {
 }
 
 interface TelemetryData {
+  reviewEntities: string[];
   superadmin: string;
   systemStatus: string;
   storage: {
@@ -104,6 +106,7 @@ const ENTITIES = ['Konstructum', 'KCC', 'INTERKONSTRUCT', 'PMT7', 'NGNEERED PROJ
 
 export default function GemsSuperadminPage({ context }: { context: KriContext }) {
   const navigate = useNavigate();
+  const [savingReviewer, setSavingReviewer] = useState(false);
   const [tab, setTab] = useState(0);
   const [data, setData] = useState<TelemetryData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,6 +153,10 @@ export default function GemsSuperadminPage({ context }: { context: KriContext })
   const [rebuildingLookups, setRebuildingLookups] = useState(false);
 
   const isCurrentSuperadmin = isActualGemsSuperAdmin(context);
+
+  const reviewAdmins = (data?.users ?? []).filter((user) =>
+    user.is_admin && user.is_active && !user.is_superadmin && user.email.toLowerCase() !== SUPERADMIN_EMAIL,
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -222,6 +229,30 @@ export default function GemsSuperadminPage({ context }: { context: KriContext })
       </Box>
     );
   }
+
+  const saveReviewer = async (user: SuperadminUser, entity: string) => {
+    setSavingReviewer(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest('/superadmin', {
+        method: 'PATCH',
+        query: { id: user.id },
+        body: { reviewEntity: entity || null },
+      });
+      setData((current) => current && ({
+        ...current,
+        users: current.users.map((row) => row.id === user.id
+          ? { ...row, gems_review_entity: entity || null }
+          : row),
+      }));
+      setSuccessMsg('Review assignment saved for ' + (user.display_name || user.email) + '.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save review assignment.');
+    } finally {
+      setSavingReviewer(false);
+    }
+  };
 
   const handleToggleAdmin = async (user: SuperadminUser) => {
     setError(null);
@@ -672,6 +703,37 @@ export default function GemsSuperadminPage({ context }: { context: KriContext })
               {/* TAB 0: USER MANAGEMENT */}
               {tab === 0 && (
                 <Stack spacing={2.5}>
+                  <Box sx={{ p: 2, border: '1px solid #E2E8F0', borderRadius: 2 }}>
+                    <Typography variant="subtitle1" fontWeight={800}>Stakeholder review assignments</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      Choose the entity whose stakeholder submissions each admin can review and reclassify.
+                    </Typography>
+                    <Stack spacing={1.5}>
+                      {reviewAdmins.length === 0 && <Typography variant="body2">No active administrators to assign.</Typography>}
+                      {reviewAdmins.map((user) => (
+                        <Stack key={user.id} direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+                          <Box sx={{ flex: 1 }}>
+                            <Typography variant="body2" fontWeight={700}>{user.display_name || user.email}</Typography>
+                            <Typography variant="caption" color="text.secondary">{user.email}</Typography>
+                          </Box>
+                          <TextField
+                            select
+                            size="small"
+                            label="Review entity"
+                            value={user.gems_review_entity || ''}
+                            disabled={savingReviewer}
+                            onChange={(event) => void saveReviewer(user, event.target.value)}
+                            sx={{ minWidth: 220 }}
+                          >
+                            <MenuItem value="">Use default routing</MenuItem>
+                            {(data.reviewEntities || []).map((entity) => (
+                              <MenuItem key={entity} value={entity}>{entity === 'KCC' ? 'KCC / Konstructum' : entity}</MenuItem>
+                            ))}
+                          </TextField>
+                        </Stack>
+                      ))}
+                    </Stack>
+                  </Box>
                   <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} spacing={2}>
                     <Box>
                       <Typography sx={{ fontWeight: 900, fontSize: '1.05rem', color: '#0F172A' }}>

@@ -17,7 +17,7 @@ import { getKRIUsers, IKRIUser } from '../../services/graphApi';
 import { getGemsSiteUsers } from '../../services/gemsApi';
 import { userDisplayName } from '../../utils/lookupHelpers';
 import { sendClassificationNotification } from '../../services/gemsApi';
-import { canAdminManageInteraction, getAdminJurisdictionLabel } from '../../utils/gemsRbac';
+import { canAdminManageInteraction } from '../../utils/gemsRbac';
 
 const CATEGORIES = ['Ruby', 'Coral', 'Pearl', 'Crown Jewel'] as const;
 
@@ -100,7 +100,6 @@ export default function GemsReviewWorkspace({ context }: Props) {
 
   useEffect(() => { refresh(); }, [context]);
 
-  const jurisdictionLabel = useMemo(() => getAdminJurisdictionLabel(context), [context]);
 
   const pendingInteractions = useMemo(() => {
     return interactions.filter(
@@ -221,13 +220,6 @@ export default function GemsReviewWorkspace({ context }: Props) {
             <Typography sx={{ fontWeight: 900, fontSize: '1.2rem', color: '#1A1D23' }}>
               Review & Classify Interactions
             </Typography>
-            {jurisdictionLabel && (
-              <Chip
-                label={`Jurisdiction: ${jurisdictionLabel}`}
-                size="small"
-                sx={{ fontWeight: 700, fontSize: '0.72rem', backgroundColor: '#EEF2FF', color: '#4338CA' }}
-              />
-            )}
           </Stack>
           <Typography sx={{ fontSize: '0.86rem', color: '#7B8FA6', mt: 0.5 }}>
             {pendingInteractions.length} interaction{pendingInteractions.length !== 1 ? 's' : ''} pending review across {employeeGroups.length} employee{employeeGroups.length !== 1 ? 's' : ''}

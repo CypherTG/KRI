@@ -4,7 +4,7 @@ import { methodGuard, readJson, sendJson, HttpError, optionalString, toDateOnly 
 import { raw, rawOne } from '../_lib/db.js';
 import { gemsScopeSql, resolveAgencyOrThrow, normalizeGemsAgency } from '../_lib/gemsScope.js';
 import { mapGemsInteraction, CATEGORY_POINTS } from '../_lib/gemsMappers.js';
-import { canAdminManageSubmission, resolveJurisdictionAdminEmails } from '../_lib/gemsJurisdiction.js';
+import { canAdminManageSubmission, loadReviewerAssignments, resolveJurisdictionAdminEmails } from '../_lib/gemsJurisdiction.js';
 import {
   sendGemsReviewNotificationEmail,
   sendPlatformEmail,
@@ -197,15 +197,16 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
       params,
     );
 
-    const visibleRows = isAdminViewer
-      ? rows.map((r) =>
-          canAdminManageSubmission(user, r.submitter_email, r.business_arm) || isInteractionOwnedBySession(r, user)
-            ? r
-            : redactForeignInteractionRow(r),
-        )
-      : rows.map((r) => (isInteractionOwnedBySession(r, user) ? r : redactForeignInteractionRow(r)));
-
-    return sendJson(res, 200, { interactions: visibleRows.map(mapGemsInteraction) });
+    const assignments = isAdminViewer ? await loadReviewerAssignments() : new Map();
+    const interactions = rows.map((row) => {
+      const canReview = isAdminViewer
+        && canAdminManageSubmission(user, assignments, row.submitter_email, row.business_arm);
+      const visibleRow = canReview || isInteractionOwnedBySession(row, user)
+        ? row
+        : redactForeignInteractionRow(row);
+      return { ...mapGemsInteraction(visibleRow), CanReview: canReview };
+    });
+    return sendJson(res, 200, { interactions });
   }
 
   if (req.method === 'POST') {
@@ -257,6 +258,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     const companyMonthlyPoints = (compPointsRow?.pts ?? 0) + CATEGORY_POINTS[category];
     const allowExecSupport = body.executiveInvolvementRequested === true && companyMonthlyPoints >= 20;
 
+    const reviewerAssignments = await loadReviewerAssignments();
     const row = await rawOne<any>(
       `INSERT INTO gems_interactions (
          client_id, client_name, company_key, company_name, agency, business_arm, project_name,
@@ -325,7 +327,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     });
 
     // Notify entity-jurisdiction Administrators (+ Superadmins) when a new interaction is submitted for review
-    const jurisdictionAdminEmails = resolveJurisdictionAdminEmails(user.email, row.business_arm);
+    const jurisdictionAdminEmails = resolveJurisdictionAdminEmails(reviewerAssignments, user.email, row.business_arm);
 
     if (initialStatus === 'Pending Review') {
       const adminList = jurisdictionAdminEmails;
@@ -426,7 +428,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
       [id],
     );
     if (!existing) throw new HttpError(404, 'Interaction not found.');
-    if (!canAdminManageSubmission(user, existing.submitter_email, existing.business_arm)) {
+    if (!canAdminManageSubmission(user, await loadReviewerAssignments(), existing.submitter_email, existing.business_arm)) {
       throw new HttpError(403, 'You can only delete submissions within your assigned entity jurisdiction.');
     }
     await raw('DELETE FROM gems_interactions WHERE id = $1', [id]);
@@ -449,7 +451,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     [id],
   );
   if (!existing) throw new HttpError(404, 'Interaction not found.');
-  if (!canAdminManageSubmission(user, existing.submitter_email, existing.business_arm)) {
+  if (!canAdminManageSubmission(user, await loadReviewerAssignments(), existing.submitter_email, existing.business_arm)) {
     throw new HttpError(403, 'You can only review or reclassify submissions within your assigned entity jurisdiction.');
   }
 

@@ -14,6 +14,8 @@ import { methodGuard, readJson, sendJson, HttpError, optionalString, toBoolean, 
 import { raw, rawOne } from '../_lib/db.js';
 import { renderKonstructumEmail, sendPlatformEmail } from '../_lib/mailer.js';
 
+import { ENTITY_JURISDICTIONS, normalizeReviewEntity } from '../_lib/gemsJurisdiction.js';
+
 export const SUPERADMIN_EMAILS = ['mbello@konstructum.com'];
 
 export function isSuperAdmin(email: string | null | undefined): boolean {
@@ -27,7 +29,7 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
     const users = await raw<any>(
       `SELECT id, email, display_name, title, job_title, department,
               is_admin, COALESCE(is_superadmin, false) AS is_superadmin, is_active,
-              email_verified_at, target_clients, target_deals, join_date, created_at
+              email_verified_at, target_clients, target_deals, join_date, created_at, gems_review_entity
          FROM users
         ORDER BY COALESCE(is_superadmin, false) DESC, is_admin DESC, lower(email) ASC`,
     );
@@ -104,6 +106,7 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
       storage,
       counts,
       users,
+      reviewEntities: ENTITY_JURISDICTIONS.map(({ entity }) => entity),
       allowedDomains,
       intranetSettings,
       documents,
@@ -141,6 +144,15 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
       values.push(val);
       return `$${values.length}`;
     };
+
+    if ('reviewEntity' in body) {
+      if (!target.is_admin || !target.is_active || target.is_superadmin || isPinnedSuperAdmin(target.email)) {
+        throw new HttpError(400, 'Choose an active GEMS administrator.');
+      }
+      const entity = normalizeReviewEntity(body.reviewEntity);
+      if (body.reviewEntity !== null && !entity) throw new HttpError(400, 'Choose a valid review entity.');
+      assignments.push(`gems_review_entity = ${bind(entity ?? null)}`);
+    }
 
     if ('isSuperAdmin' in body || 'is_superadmin' in body) {
       const nextSuper = toBoolean(body.isSuperAdmin ?? body.is_superadmin, false);

@@ -19,6 +19,8 @@
 -- ---------------------------------------------------------------------------
 --  gems_interactions — the core log. One row per engagement with a stakeholder.
 -- ---------------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS gems_review_entity text;
+
 CREATE TABLE IF NOT EXISTS gems_interactions (
   id                              TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
   client_id                        TEXT REFERENCES clients(id) ON DELETE CASCADE,
