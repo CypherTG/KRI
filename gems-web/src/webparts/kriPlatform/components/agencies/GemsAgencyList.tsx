@@ -103,9 +103,11 @@ export default function GemsAgencyList({ context }: Props) {
               startAdornment: (<InputAdornment position="start"><SearchIcon sx={{ fontSize: 18, color: '#B0BEC5' }} /></InputAdornment>),
             }}
           />
-          <Button size="small" variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ fontWeight: 700, borderRadius: 2 }}>
-            Export (CSV + PDF)
-          </Button>
+          {effectiveIsAdmin && (
+            <Button size="small" variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ fontWeight: 700, borderRadius: 2 }}>
+              Export (CSV + PDF)
+            </Button>
+          )}
         </Box>
       </Box>
 

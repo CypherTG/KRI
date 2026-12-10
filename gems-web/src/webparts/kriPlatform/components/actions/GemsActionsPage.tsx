@@ -153,7 +153,9 @@ export default function GemsActionsPage({ context }: Props) {
         </Box>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
           <Button component={RouterLink} to="/gems/schedule" size="small" variant="outlined" startIcon={<CalendarMonthIcon />} sx={{ fontWeight: 700, borderRadius: 2 }}>Calendar</Button>
-          <Button size="small" variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ fontWeight: 700, borderRadius: 2 }}>Export (CSV + PDF)</Button>
+          {effectiveIsAdmin && (
+            <Button size="small" variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ fontWeight: 700, borderRadius: 2 }}>Export (CSV + PDF)</Button>
+          )}
           <Button variant="outlined" size="small" startIcon={<RefreshIcon />} onClick={fetchRecords} sx={{ fontWeight: 700, borderRadius: 2 }}>Refresh</Button>
           <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ fontWeight: 700, borderRadius: 2 }}>Add Action</Button>
         </Stack>

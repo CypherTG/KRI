@@ -32,6 +32,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { openKairosAddContact } from '../gems/GemsInteractionLogForm';
 import { useNavigate } from 'react-router-dom';
 import { downloadCsv, escapeCsv } from '../../utils/exportCsv';
+import { useGemsViewMode } from '../../utils/gemsRbac';
 import { KriContext } from '../../../../types/kri';
 import { getClients } from '../../services/graphApi';
 import { getGemsInteractions, GemsInteractionRecord, loadGemsStakeholders } from '../../services/gemsApi';
@@ -55,6 +56,7 @@ interface Props {
 }
 
 export default function GemsStakeholderList({ context }: Props) {
+  const { effectiveIsAdmin } = useGemsViewMode(context);
   const navigate = useNavigate();
   const currentUserProfile = useStore((state) => state.currentUserProfile);
   const [clients, setClients] = useState<any[]>([]);
@@ -270,9 +272,11 @@ export default function GemsStakeholderList({ context }: Props) {
           <Button size="small" variant="outlined" startIcon={<EventIcon />} onClick={() => setScheduleOpen(true)} sx={{ fontWeight: 700, borderRadius: 2 }}>
             Schedule Meeting
           </Button>
-          <Button size="small" variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ fontWeight: 700, borderRadius: 2 }}>
-            Export (CSV + PDF)
-          </Button>
+          {effectiveIsAdmin && (
+            <Button size="small" variant="outlined" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ fontWeight: 700, borderRadius: 2 }}>
+              Export (CSV + PDF)
+            </Button>
+          )}
         </Stack>
       </Box>
 

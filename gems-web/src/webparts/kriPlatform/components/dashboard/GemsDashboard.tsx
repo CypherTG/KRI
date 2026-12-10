@@ -247,15 +247,17 @@ export default function GemsDashboard({ context }: Props) {
   return (
     <Box sx={{ px: 3.5, pb: 3.5 }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 2 }}>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<FileDownloadIcon />}
-          onClick={handleExport}
-          sx={{ fontWeight: 700, borderRadius: 2 }}
-        >
-          Export (CSV + PDF)
-        </Button>
+        {effectiveIsAdmin && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<FileDownloadIcon />}
+            onClick={handleExport}
+            sx={{ fontWeight: 700, borderRadius: 2 }}
+          >
+            Export (CSV + PDF)
+          </Button>
+        )}
         {effectiveIsAdmin && (
           <Button
             size="small"
@@ -268,7 +270,7 @@ export default function GemsDashboard({ context }: Props) {
           </Button>
         )}
       </Box>
-      <GemsReportDialog context={context} open={reportOpen} onClose={() => setReportOpen(false)} />
+      <GemsReportDialog context={context} open={effectiveIsAdmin && reportOpen} onClose={() => setReportOpen(false)} />
 
       {(followUpSummary.overdue + (opsSummary?.overdueActions || 0) + (opsSummary?.expiredCompliance || 0)) > 0 && (
         <Alert
