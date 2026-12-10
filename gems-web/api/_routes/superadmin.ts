@@ -14,6 +14,7 @@ import { methodGuard, readJson, sendJson, HttpError, optionalString, toBoolean, 
 import { raw, rawOne } from '../_lib/db.js';
 import { renderKonstructumEmail, sendPlatformEmail } from '../_lib/mailer.js';
 
+import { normalizeKccLabel } from '../_lib/entityLabels.js';
 import { ENTITY_JURISDICTIONS, normalizeReviewEntity } from '../_lib/gemsJurisdiction.js';
 
 export const SUPERADMIN_EMAILS = ['mbello@konstructum.com'];
@@ -105,7 +106,7 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
       systemStatus: 'Operational',
       storage,
       counts,
-      users,
+      users: users.map((user) => ({ ...user, department: normalizeKccLabel(user.department || '') })),
       reviewEntities: ENTITY_JURISDICTIONS.map(({ entity }) => entity),
       allowedDomains,
       intranetSettings,
@@ -194,7 +195,7 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
     }
 
     if ('jobTitle' in body) assignments.push(`job_title = ${bind(optionalString(body.jobTitle, 200))}`);
-    if ('department' in body) assignments.push(`department = ${bind(optionalString(body.department, 200))}`);
+    if ('department' in body) assignments.push(`department = ${bind(normalizeKccLabel(optionalString(body.department, 200) || '') || null)}`);
     if ('targetClients' in body) assignments.push(`target_clients = ${bind(toNumber(body.targetClients, 0))}`);
     if ('targetDeals' in body) assignments.push(`target_deals = ${bind(toNumber(body.targetDeals, 0))}`);
     if ('displayName' in body) {
@@ -227,7 +228,7 @@ export default methodGuard(['GET', 'PATCH', 'POST', 'DELETE'], async (req: Verce
 
       const displayName = optionalString(body.displayName, 120) || email.split('@')[0];
       const jobTitle = optionalString(body.jobTitle, 200) || 'Team Member';
-      const department = optionalString(body.department, 200) || 'Konstructum';
+      const department = normalizeKccLabel(optionalString(body.department, 200) || 'KCC');
       const role = String(body.role || 'user').toLowerCase();
       const isSuper = role === 'superadmin';
       const isAdmin = isSuper || role === 'admin' || toBoolean(body.isAdmin, false);

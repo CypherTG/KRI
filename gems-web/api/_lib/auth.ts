@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
+import { normalizeKccLabel } from './entityLabels.js';
 import { HttpError, raw, rawOne } from './db.js';
 
 export const SESSION_COOKIE = 'kairos_session';
@@ -72,7 +73,7 @@ export async function getAllowedDomainsList(): Promise<Array<{ domain: string; l
     if (rows && rows.length > 0) {
       cachedDbDomains = rows.map((r: any) => ({
         domain: String(r.domain || '').trim().toLowerCase(),
-        label: String(r.label || r.domain || '').trim(),
+        label: normalizeKccLabel(String(r.label || r.domain || '').trim()),
         is_active: r.is_active !== false,
       }));
       cachedDbDomainsExpiresAt = Date.now() + 15_000;
@@ -82,7 +83,7 @@ export async function getAllowedDomainsList(): Promise<Array<{ domain: string; l
     // Fallback to static defaults if table not yet migrated
   }
   const fallback = [
-    { domain: 'konstructum.com', label: 'Konstructum', is_active: true },
+    { domain: 'konstructum.com', label: 'KCC', is_active: true },
     { domain: 'pmt7integrated.com', label: 'PMT7 Integrated', is_active: true },
     { domain: 'interkonstruct.com', label: 'Interkonstruct', is_active: true },
     { domain: 'ngneeredprojects.com', label: 'NGneered Projects', is_active: true },
@@ -91,6 +92,12 @@ export async function getAllowedDomainsList(): Promise<Array<{ domain: string; l
   cachedDbDomains = fallback;
   cachedDbDomainsExpiresAt = Date.now() + 5_000;
   return fallback;
+}
+
+export async function getLibccDomains(): Promise<string[]> {
+  const domains = await getAllowedDomainsList();
+  return domains.filter(({ label, is_active }) => is_active && label.toUpperCase() === 'LIBCC')
+    .map(({ domain }) => domain);
 }
 
 function emailDomain(email: string): string {
@@ -339,7 +346,7 @@ export function toSessionUser(row: any): SessionUser {
     displayName: String(row?.display_name || row?.title || email || 'User'),
     title: String(row?.title || row?.display_name || ''),
     jobTitle: String(row?.job_title || ''),
-    department: String(row?.department || ''),
+    department: normalizeKccLabel(String(row?.department || '')),
     profilePhoto: String(row?.profile_photo || ''),
     isAdmin,
     isSuperAdmin,

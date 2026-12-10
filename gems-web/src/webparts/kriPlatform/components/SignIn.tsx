@@ -26,7 +26,7 @@ import { apiRequest } from '../../../types/kri';
 const EXEMPT_EMAILS = ['mbello@konstructum.com', 'onechief011@gmail.com'];
 
 const DEFAULT_DOMAINS = [
-  { domain: 'konstructum.com', label: 'Konstructum' },
+  { domain: 'konstructum.com', label: 'KCC' },
   { domain: 'pmt7integrated.com', label: 'PMT7' },
   { domain: 'interkonstruct.com', label: 'Interkonstruct' },
   { domain: 'ngneeredprojects.com', label: 'NGneered' },
@@ -298,7 +298,7 @@ export default function SignIn() {
           sx={{ position: 'relative', zIndex: 1, pt: 2, borderTop: '1px solid rgba(255,255,255,0.07)' }}
         >
           <Typography sx={{ fontSize: '0.72rem', color: 'rgba(226,232,240,0.48)', letterSpacing: '0.02em' }}>
-            Konstructum · PMT7 Integrated · Interkonstruct · NGneered Projects
+            KCC · PMT7 Integrated · Interkonstruct · NGneered Projects · LIBCC
           </Typography>
 
           <Stack direction="row" spacing={0.8} alignItems="center">

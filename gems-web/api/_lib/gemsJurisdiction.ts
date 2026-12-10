@@ -1,8 +1,9 @@
-import { superAdminEmails, isPinnedSuperAdmin, type SessionUser } from './auth.js';
+import { getLibccDomains, superAdminEmails, isPinnedSuperAdmin, type SessionUser } from './auth.js';
 import { raw } from './db.js';
+import { normalizeKccLabel } from './entityLabels.js';
 
 export interface EntityJurisdictionRule {
-  entity: 'INTERKONSTRUCT' | 'PMT7' | 'KCC' | 'NGNEERED PROJECTS';
+  entity: 'INTERKONSTRUCT' | 'PMT7' | 'KCC' | 'NGNEERED PROJECTS' | 'LIBCC';
   domains: string[];
   admins: string[];
 }
@@ -26,6 +27,11 @@ export const ENTITY_JURISDICTIONS: EntityJurisdictionRule[] = [
   {
     entity: 'KCC',
     domains: ['kcc.com'],
+    admins: [],
+  },
+  {
+    entity: 'LIBCC',
+    domains: [],
     admins: [],
   },
   {
@@ -53,11 +59,16 @@ function extractDomain(email: unknown): string {
 export function resolveJurisdictionRule(
   submitterEmail?: unknown,
   businessArm?: unknown,
+  libccDomains: readonly string[] = [],
 ): EntityJurisdictionRule | null {
   const domain = extractDomain(submitterEmail);
   if (domain) {
     const byDomain = ENTITY_JURISDICTIONS.find((r) => r.domains.includes(domain));
     if (byDomain) return byDomain;
+  }
+
+  if (libccDomains.includes(domain)) {
+    return ENTITY_JURISDICTIONS.find((rule) => rule.entity === 'LIBCC') ?? null;
   }
 
   const arm = normalizeReviewEntity(businessArm);
@@ -72,15 +83,18 @@ export function resolveJurisdictionRule(
 }
 
 export function normalizeReviewEntity(value: unknown): EntityJurisdictionRule['entity'] | undefined {
-  const arm = norm(value) === 'konstructum' ? 'KCC' : norm(value).toUpperCase();
+  const arm = normalizeKccLabel(norm(value)).toUpperCase();
   return ENTITY_JURISDICTIONS.find((rule) => rule.entity === arm)?.entity;
 }
 
 export async function loadReviewerAssignments() {
-  const rows = await raw<{ email: string; gems_review_entity: string; is_admin: boolean; is_active: boolean }>(
-    'SELECT email, gems_review_entity, is_admin, is_active FROM users WHERE gems_review_entity IS NOT NULL',
-  );
-  return new Map(rows.map((row) => [norm(row.email), row]));
+  const [rows, libccDomains] = await Promise.all([
+    raw<{ email: string; gems_review_entity: string; is_admin: boolean; is_active: boolean }>(
+      'SELECT email, gems_review_entity, is_admin, is_active FROM users WHERE gems_review_entity IS NOT NULL',
+    ),
+    getLibccDomains(),
+  ]);
+  return { reviewers: new Map(rows.map((row) => [norm(row.email), row])), libccDomains };
 }
 
 /**
@@ -92,16 +106,17 @@ export function resolveJurisdictionAdminEmails(
   submitterEmail?: unknown,
   businessArm?: unknown,
 ): string[] {
-  const rule = resolveJurisdictionRule(submitterEmail, businessArm);
-  const entityAdmins = (rule?.admins ?? []).filter((email) => !assignments.has(email));
-  for (const [email, assignment] of assignments) {
+  const { reviewers, libccDomains } = assignments;
+  const rule = resolveJurisdictionRule(submitterEmail, businessArm, libccDomains);
+  const entityAdmins = (rule?.admins ?? []).filter((email) => !reviewers.has(email));
+  for (const [email, assignment] of reviewers) {
     if (rule && assignment.is_admin && assignment.is_active && assignment.gems_review_entity === rule.entity) {
       entityAdmins.push(email);
     }
   }
   const recipients = entityAdmins.length
     ? entityAdmins
-    : INTERIM_FALLBACK_ADMIN_EMAILS.filter((email) => !assignments.has(email));
+    : INTERIM_FALLBACK_ADMIN_EMAILS.filter((email) => !reviewers.has(email));
 
   return Array.from(
     new Set<string>([

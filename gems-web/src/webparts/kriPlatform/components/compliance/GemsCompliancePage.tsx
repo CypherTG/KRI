@@ -26,7 +26,7 @@ interface Props { context: KriContext; }
 const STATUS_COLORS: Record<string, string> = { Active: '#00BFA5', Expired: '#F44336', Pending: '#FF9800', Cancelled: '#7B8FA6', ExpiringSoon: '#FF7043', UnderReview: '#477BFF' };
 const COMPLIANCE_TYPES = ['Permit', 'License', 'Obligation', 'Certificate', 'Filing', 'Registration'];
 const STATUSES = ['Active', 'Expired', 'Pending', 'Cancelled', 'ExpiringSoon', 'UnderReview'];
-const ENTITY_OPTIONS = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGNEERED PROJECTS', ...GEMS_ALLOWED_AGENCIES];
+const ENTITY_OPTIONS = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGNEERED PROJECTS', 'LIBCC', ...GEMS_ALLOWED_AGENCIES];
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '-';

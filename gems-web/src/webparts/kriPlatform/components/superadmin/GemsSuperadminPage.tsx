@@ -102,7 +102,7 @@ interface TelemetryData {
 }
 
 const SUPERADMIN_EMAIL = 'mbello@konstructum.com';
-const ENTITIES = ['Konstructum', 'KCC', 'INTERKONSTRUCT', 'PMT7', 'NGNEERED PROJECTS'];
+const ENTITIES = ['KCC', 'INTERKONSTRUCT', 'PMT7', 'NGNEERED PROJECTS', 'LIBCC'];
 
 export default function GemsSuperadminPage({ context }: { context: KriContext }) {
   const navigate = useNavigate();
@@ -727,7 +727,7 @@ export default function GemsSuperadminPage({ context }: { context: KriContext })
                           >
                             <MenuItem value="">Use default routing</MenuItem>
                             {(data.reviewEntities || []).map((entity) => (
-                              <MenuItem key={entity} value={entity}>{entity === 'KCC' ? 'KCC / Konstructum' : entity}</MenuItem>
+                              <MenuItem key={entity} value={entity}>{entity}</MenuItem>
                             ))}
                           </TextField>
                         </Stack>
@@ -812,7 +812,7 @@ export default function GemsSuperadminPage({ context }: { context: KriContext })
                               </TableCell>
                               <TableCell>
                                 <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: '#1E293B' }}>
-                                  {u.department || 'Konstructum'}
+                                  {u.department || 'KCC'}
                                 </Typography>
                                 <Typography sx={{ fontSize: '0.74rem', color: '#64748B' }}>
                                   {u.job_title || 'Team Member'}

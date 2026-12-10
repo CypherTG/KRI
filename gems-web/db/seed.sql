@@ -16,7 +16,7 @@ VALUES (
   :'admin_name',
   :'admin_name',
   'Administrator',
-  'Konstructum',
+  'KCC',
   TRUE,
   TRUE,
   now()

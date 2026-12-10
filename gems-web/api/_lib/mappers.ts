@@ -1,3 +1,5 @@
+import { normalizeKccLabel } from './entityLabels.js';
+
 import { fromTextArray } from './http.js';
 
 /**
@@ -69,7 +71,7 @@ export function mapClient(row: any) {
     Email: asText(row.email),
     Phone: asText(row.phone),
     CompanyName: asText(row.company_name),
-    BusinessArm: fromTextArray(row.business_arms),
+    BusinessArm: fromTextArray(row.business_arms).map(normalizeKccLabel),
     JobTitle: asText(row.job_title),
     ProjectName: asText(row.project_name),
     KRIStage: asText(row.kri_stage) || 'Knowledge',
@@ -204,7 +206,7 @@ export function mapUser(row: any) {
     LoginName: email,
     UserAccount: person(id, display, email, email) || { Id: id, Title: display, Email: email, LoginName: email },
     JobTitle: asText(row.job_title),
-    Department: asText(row.department),
+    Department: normalizeKccLabel(asText(row.department)),
     TargetClients: Number(row.target_clients || 0),
     TargetDeals: Number(row.target_deals || 0),
     IsActive: row.is_active !== false,

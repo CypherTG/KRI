@@ -62,7 +62,7 @@ const TRAILING_SECTION_MARKERS = new Set(['monthly activity', 'dashboard summary
  * Anything unrecognised is passed through untouched rather than dropped — a
  * future company should not be silently lost on import.
  */
-const ARMS = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGneered Projects'];
+const ARMS = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGneered Projects', 'LIBCC'];
 
 /** Historical initials / nicknames from KRI Past Registry & SharePoint → email local-part. */
 const KNOWN_USER_ALIASES: Record<string, string> = {

@@ -486,6 +486,7 @@ export default function GemsEmployeeLeaderboard({ users, interactions, onJumpToR
               <MenuItem value="INTERKONSTRUCT">INTERKONSTRUCT</MenuItem>
               <MenuItem value="PMT7">PMT7</MenuItem>
               <MenuItem value="NGNEERED PROJECTS">NGNEERED PROJECTS</MenuItem>
+              <MenuItem value="LIBCC">LIBCC</MenuItem>
             </Select>
           </FormControl>
 

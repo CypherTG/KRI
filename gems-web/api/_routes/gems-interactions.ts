@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireSession, requireAdmin } from '../_lib/auth.js';
 import { methodGuard, readJson, sendJson, HttpError, optionalString, toDateOnly } from '../_lib/http.js';
 import { raw, rawOne } from '../_lib/db.js';
+import { normalizeKccLabel } from '../_lib/entityLabels.js';
 import { gemsScopeSql, resolveAgencyOrThrow, normalizeGemsAgency } from '../_lib/gemsScope.js';
 import { mapGemsInteraction, CATEGORY_POINTS } from '../_lib/gemsMappers.js';
 import { canAdminManageSubmission, loadReviewerAssignments, resolveJurisdictionAdminEmails } from '../_lib/gemsJurisdiction.js';
@@ -197,9 +198,9 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
       params,
     );
 
-    const assignments = isAdminViewer ? await loadReviewerAssignments() : new Map();
+    const assignments = isAdminViewer ? await loadReviewerAssignments() : null;
     const interactions = rows.map((row) => {
-      const canReview = isAdminViewer
+      const canReview = assignments !== null
         && canAdminManageSubmission(user, assignments, row.submitter_email, row.business_arm);
       const visibleRow = canReview || isInteractionOwnedBySession(row, user)
         ? row
@@ -281,7 +282,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
         companyName.toLowerCase(),
         companyName,
         agency,
-        optionalString(body.businessArm ?? body.BusinessArm, 100),
+        normalizeKccLabel(optionalString(body.businessArm ?? body.BusinessArm, 100) || '') || null,
         projectName,
         interactionType,
         category,
@@ -344,7 +345,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
             { label: 'Company / Agency', value: `${agency}${companyName && companyName !== agency ? ` · ${companyName}` : ''}` },
             { label: 'Suggested Category', value: `${category} (${CATEGORY_POINTS[category] || 1} pts)` },
             ...(projectName ? [{ label: 'Attached Project', value: projectName }] : []),
-            { label: 'Business Entity', value: String(row.business_arm || 'KCC') },
+            { label: 'Business Entity', value: normalizeKccLabel(String(row.business_arm || 'KCC')) },
             { label: 'Logged By', value: user.displayName },
           ],
           notesTitle: 'Meeting Notes & Justification',
@@ -392,7 +393,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
           rows: [
             { label: 'Stakeholder', value: row.client_name },
             { label: 'Agency', value: `${agency} (${companyName})` },
-            { label: 'Entity', value: row.business_arm || 'KCC' },
+            { label: 'Entity', value: normalizeKccLabel(String(row.business_arm || 'KCC')) },
             { label: 'Proposed Category', value: `${category} (${CATEGORY_POINTS[category]} pts)` },
             { label: 'Company Monthly Points', value: `${row.executive_monthly_points_at_log || 0} / 20 pts qualification threshold` },
             { label: 'Requested By', value: user.displayName },
@@ -539,7 +540,7 @@ export default methodGuard(['GET', 'POST', 'PATCH', 'DELETE'], async (req, res) 
     stakeholderName: String(row.client_name || 'Stakeholder'),
     companyName: String(row.company_name || ''),
     agency: String(row.agency || ''),
-    businessArm: String(row.business_arm || 'KCC'),
+    businessArm: normalizeKccLabel(String(row.business_arm || 'KCC')),
     interactionType: String(row.interaction_type || 'Meeting'),
     decision,
     previousCategory,

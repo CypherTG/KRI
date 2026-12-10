@@ -28,7 +28,7 @@ interface Props { context: KriContext; }
 const PRIORITY_COLORS: Record<string, string> = { High: '#DC2626', Medium: '#EA580C', Low: '#4F46E5' };
 const STATUS_COLORS: Record<string, string> = { Open: '#4F46E5', InProgress: '#EA580C', Completed: '#0D9488', Cancelled: '#64748B', Deferred: '#7C3AED' };
 const ACTION_TYPES = ['FollowUp', 'Task', 'Reminder', 'Approval', 'Review', 'Notification'];
-const BUSINESS_ENTITIES = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGNEERED PROJECTS'];
+const BUSINESS_ENTITIES = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGNEERED PROJECTS', 'LIBCC'];
 const PRIORITIES = ['High', 'Medium', 'Low'];
 const ACTION_STATUSES = ['Open', 'InProgress', 'Completed', 'Deferred', 'Cancelled'];
 

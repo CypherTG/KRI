@@ -1,5 +1,5 @@
 import { requireSession, requireAdmin, isPinnedSuperAdmin } from '../_lib/auth.js';
-import { canAdminManageSubmission } from '../_lib/gemsJurisdiction.js';
+import { canAdminManageSubmission, loadReviewerAssignments } from '../_lib/gemsJurisdiction.js';
 import { methodGuard, readJson, sendJson, HttpError, optionalString, toDateOnly } from '../_lib/http.js';
 import { raw, rawOne } from '../_lib/db.js';
 import { mapGemsCompliance, mapGemsAction, mapGemsAudit } from '../_lib/gemsMappers.js';
@@ -184,12 +184,13 @@ async function actionsHandler(req: any, res: any) {
         ORDER BY coalesce(a.due_date, '9999-12-31') ASC NULLS LAST, a.created_at DESC LIMIT 500`,
       params,
     );
+    const assignments = isAdminViewer && !isSuperAdmin ? await loadReviewerAssignments() : null;
     const visibleRows = isSuperAdmin
       ? rows
-      : isAdminViewer
+      : assignments
         ? rows.filter(
             (row) =>
-              canAdminManageSubmission(user, row.owner_email, row.interaction_business_arm || row.entity_name)
+              canAdminManageSubmission(user, assignments, row.owner_email, row.interaction_business_arm || row.entity_name)
               || isActionOwnedBySession(row, user),
           )
         : rows.filter((row) => isActionOwnedBySession(row, user));

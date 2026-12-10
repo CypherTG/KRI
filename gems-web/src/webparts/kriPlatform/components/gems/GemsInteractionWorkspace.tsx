@@ -74,6 +74,7 @@ const AGENCY_TARGETS: Record<GemsBusinessArm, Array<{ agency: string; target: nu
     { agency: 'NEPL/NNPC', target: 15 },
     { agency: 'ENSERV', target: 15 },
   ],
+  LIBCC: [],
   'NGNEERED PROJECTS': [
     { agency: 'NUPRC', target: 20 },
     { agency: 'NUIMS', target: 30 },

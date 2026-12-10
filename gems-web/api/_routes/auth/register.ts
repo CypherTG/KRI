@@ -1,6 +1,7 @@
 import { hashPassword, isPinnedAdmin, requireSuperAdmin, requireAllowedEmailAsync, toSessionUser } from '../../_lib/auth.js';
 import { methodGuard, readJson, sendJson, isValidEmail, requireString, HttpError, toBoolean } from '../../_lib/http.js';
 import { rawOne } from '../../_lib/db.js';
+import { normalizeKccLabel } from '../../_lib/entityLabels.js';
 
 /**
  * POST /api/auth/register — Restricted exclusively to Super Administrators.
@@ -36,7 +37,7 @@ export default methodGuard(['POST'], async (req, res) => {
       passwordHash,
       displayName,
       typeof body.jobTitle === 'string' ? body.jobTitle.trim() : '',
-      typeof body.department === 'string' ? body.department.trim() : 'Konstructum',
+      typeof body.department === 'string' ? normalizeKccLabel(body.department.trim()) : 'KCC',
       isAdmin || isSuperAdmin,
       isSuperAdmin,
     ],

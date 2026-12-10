@@ -44,7 +44,7 @@ import {
 import { useStore } from '../../store/useStore';
 
 export type GemsCategory = keyof typeof GEMS_CATEGORY_POINTS;
-export type GemsBusinessArm = 'INTERKONSTRUCT' | 'KCC' | 'PMT7' | 'NGNEERED PROJECTS';
+export type GemsBusinessArm = 'INTERKONSTRUCT' | 'KCC' | 'PMT7' | 'NGNEERED PROJECTS' | 'LIBCC';
 
 export const GEMS_CATEGORY_COPY: Array<{
   value: GemsCategory;
@@ -93,7 +93,7 @@ export const GEMS_CATEGORY_COPY: Array<{
 ];
 
 export const GEMS_INTERACTION_TYPES = ['Physical Meeting', 'Virtual Meeting', 'Email'] as const;
-export const GEMS_BUSINESS_ARMS: GemsBusinessArm[] = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGNEERED PROJECTS'];
+export const GEMS_BUSINESS_ARMS: GemsBusinessArm[] = ['INTERKONSTRUCT', 'KCC', 'PMT7', 'NGNEERED PROJECTS', 'LIBCC'];
 
 export function gemsClientLabel(client: Partial<IClient> | null | undefined): string {
   if (!client) return '';

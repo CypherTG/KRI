@@ -21,10 +21,11 @@ import { ALLOWED_EMAIL_DOMAINS } from './allowedDomains';
 export const FAMILY_ALL = 'All Families';
 
 export const FAMILIES = [
-  'Konstructum',
+  'KCC',
   'PMT7 Integrated',
   'Interkonstruct',
   'NGneered Projects',
+  'LIBCC',
 ] as const;
 
 export type Family = (typeof FAMILIES)[number];
@@ -35,10 +36,11 @@ export const FAMILY_OTHER = 'Other';
 export type FamilyFilter = Family | typeof FAMILY_ALL | typeof FAMILY_OTHER;
 
 export const FAMILY_COLORS: Record<string, string> = {
-  Konstructum: '#477BFF',
+  KCC: '#477BFF',
   'PMT7 Integrated': '#00BFA5',
   Interkonstruct: '#FF7043',
   'NGneered Projects': '#AB47BC',
+  LIBCC: '#00897B',
   [FAMILY_ALL]: '#477BFF',
   [FAMILY_OTHER]: '#7B8FA6',
 };
@@ -49,7 +51,8 @@ export function familyColor(family: string): string {
 
 /** Maps each approved email domain onto its family label. */
 const DOMAIN_TO_FAMILY: Record<string, Family> = {
-  'konstructum.com': 'Konstructum',
+  'konstructum.com': 'KCC',
+  'kcc.com': 'KCC',
   'pmt7integrated.com': 'PMT7 Integrated',
   'interkonstruct.com': 'Interkonstruct',
   'ngneeredprojects.com': 'NGneered Projects',
@@ -60,7 +63,8 @@ const TEXT_PATTERNS: Array<[RegExp, Family]> = [
   [/ngneered/, 'NGneered Projects'],
   [/interkonstruct/, 'Interkonstruct'],
   [/pmt\s*-?\s*7|integrated/, 'PMT7 Integrated'],
-  [/konstructum|\bkcc\b/, 'Konstructum'],
+  [/konstructum|\bkcc\b/, 'KCC'],
+  [/\blibcc\b/, 'LIBCC'],
 ];
 
 export function familyFromEmail(email: string | null | undefined): Family | null {

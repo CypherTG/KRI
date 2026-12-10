@@ -330,7 +330,7 @@ export default function GemsShell({
         />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontWeight: 800, fontSize: '1rem', color: theme.palette.text.primary, lineHeight: 1.15 }}>
-            KONSTRUCTUM
+            KCC
           </Typography>
           <Typography sx={{ fontSize: '0.6rem', color: theme.palette.text.secondary, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 600 }}>
             GEMS Platform

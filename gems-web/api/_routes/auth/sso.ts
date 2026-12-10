@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { jwtVerify } from 'jose';
 import {
+  getLibccDomains,
   hashPassword,
   invalidateSessionCache,
   isPinnedAdmin,
@@ -13,14 +14,16 @@ import {
 } from '../../_lib/auth.js';
 import { HttpError, isValidEmail, methodGuard, readJson, sendJson } from '../../_lib/http.js';
 import { raw, rawOne } from '../../_lib/db.js';
+import { normalizeKccLabel } from '../../_lib/entityLabels.js';
 
-function departmentFromEmail(email: string, explicit?: string): string {
+async function departmentFromEmail(email: string, explicit?: string): Promise<string> {
   const cleanExplicit = String(explicit || '').trim();
-  if (cleanExplicit && !cleanExplicit.includes('{')) return cleanExplicit;
+  if (cleanExplicit && !cleanExplicit.includes('{')) return normalizeKccLabel(cleanExplicit);
   const domain = email.split('@')[1]?.toLowerCase() || '';
   if (domain === 'pmt7integrated.com') return 'PMT7';
   if (domain === 'interkonstruct.com') return 'INTERKONSTRUCT';
   if (domain === 'ngneeredprojects.com') return 'NGNEERED PROJECTS';
+  if ((await getLibccDomains()).includes(domain)) return 'LIBCC';
   return 'KCC';
 }
 
@@ -157,7 +160,7 @@ export async function resolveOrProvisionSsoUser(input: {
   const randomPasswordHash = await hashPassword(crypto.randomBytes(32).toString('hex'));
   const displayName = humanizeName(normalizedEmail, input.name);
   const jobTitle = input.jobTitle && !input.jobTitle.includes('{') ? input.jobTitle.trim().slice(0, 160) : '';
-  const department = departmentFromEmail(normalizedEmail, input.department);
+  const department = await departmentFromEmail(normalizedEmail, input.department);
   const adminFlag = isPinnedAdmin(normalizedEmail) || isPinnedSuperAdmin(normalizedEmail);
 
   const created = await rawOne<any>(

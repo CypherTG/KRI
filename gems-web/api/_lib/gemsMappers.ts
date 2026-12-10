@@ -1,3 +1,5 @@
+import { normalizeKccLabel } from './entityLabels.js';
+
 /**
  * GEMS mappers.
  *
@@ -59,7 +61,7 @@ export function mapGemsInteraction(row: any) {
     CompanyKey: text(row.company_key),
     CompanyName: text(row.company_name),
     Agency: text(row.agency),
-    BusinessArm: text(row.business_arm),
+    BusinessArm: normalizeKccLabel(text(row.business_arm)),
     ProjectName: text(row.project_name),
     InteractionType: text(row.interaction_type),
     Category: text(row.category),
